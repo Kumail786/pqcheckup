@@ -1,43 +1,78 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Privacy notice (draft) · Post-Quantum Checkup{% endblock %}
 {% block content %}
-<p class="draft-banner" role="note"><strong>Draft — legal review pending.</strong> This notice has not been reviewed by a lawyer yet and may change before public launch.</p>
-<article class="card prose">
-  <h1>Privacy notice</h1>
-  <p>We collect as little as we can, keep it for as short a time as we can, and never sell it.</p>
-
-  <h2>What we store and for how long</h2>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Kept for</th></tr></thead>
-    <tbody>
-      <tr><td>The domain you check and the technical result</td><td>To show and share your result</td><td>{{ site.result_retention_days }} days</td></tr>
-      <tr><td>Your uploaded zip</td><td>To read it once</td><td>Deleted when the check ends</td></tr>
-      <tr><td>Code findings (file names and line numbers, no code snippets)</td><td>To show your result</td><td>{{ site.code_retention_hours }} hours</td></tr>
-      <tr><td>Your IP address, only as a keyed hash</td><td>Rate limiting and abuse prevention</td><td>24 hours</td></tr>
-      <tr><td>What you enter in the audit form</td><td>To reply about an audit</td><td>Until you ask us to delete it</td></tr>
-      <tr><td>Anonymous counts (scans, views, downloads)</td><td>To improve the service</td><td>No personal data</td></tr>
-    </tbody>
-  </table>
+<section class="band page-head" aria-labelledby="privacy-title">
+  <div class="frame">
+    <p class="draft-banner" role="note">{{ ui.icon("warn") }}<span><strong>Draft — legal review pending.</strong> This notice has not been reviewed by a lawyer yet and may change.</span></p>
+    <p class="eyebrow"><span>Legal</span><span>Draft</span></p>
+    <h1 class="display" id="privacy-title">Privacy notice</h1>
+    <p class="lede">We collect as little as we can, keep it for as short a time as we can, and never sell it.</p>
   </div>
+</section>
 
-  <h2>Cookies and tracking</h2>
-  <p>We set one cookie, <code>pqck_csrf</code>, which protects our forms against cross-site attacks. We use no analytics, advertising or tracking cookies, no third-party scripts and no third-party fonts.</p>
+<section class="band" aria-label="Privacy notice">
+  <div class="frame">
+    <div class="doc-layout">
+      <nav class="toc" aria-labelledby="toc-title">
+        <span class="label" id="toc-title">On this page</span>
+        <ol>
+          <li><a href="#store">What we store</a></li>
+          <li><a href="#cookies">Cookies and tracking</a></li>
+          <li><a href="#ip">Raw IP addresses</a></li>
+          <li><a href="#sharing">Who else sees it</a></li>
+          <li><a href="#choices">Your choices</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ol>
+      </nav>
+      <div class="doc">
+        <section id="store" aria-labelledby="h-store">
+          <h2 id="h-store"><span class="n">01</span>What we store and for how long</h2>
+          <div class="tablebox">
+          <table>
+            <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Kept for</th></tr></thead>
+            <tbody>
+              <tr><td>The domain you check and the technical result</td><td>To show and share your result</td><td>{{ site.result_retention_days }} days</td></tr>
+              <tr><td>Your uploaded zip</td><td>To read it once</td><td>Deleted when the check ends</td></tr>
+              <tr><td>Code findings (file names, line numbers, the rule that matched and short names such as the algorithm; never your code)</td><td>To show your result</td><td>{{ site.code_retention_hours }} hours</td></tr>
+              <tr><td>Your IP address, only as a keyed hash</td><td>Rate limiting and abuse prevention</td><td>24 hours</td></tr>
+              <tr><td>What you enter in the audit form</td><td>To reply about an audit</td><td>Until you ask us to delete it</td></tr>
+              <tr><td>Anonymous counts (scans, views, downloads)</td><td>To improve the service</td><td>No personal data</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
 
-  <h2>Raw IP addresses</h2>
-  <p>We do not store raw IP addresses or write them to our logs. Our logs record the page, the response code and the time taken.</p>
+        <section id="cookies" aria-labelledby="h-cookies">
+          <h2 id="h-cookies"><span class="n">02</span>Cookies and tracking</h2>
+          <p>We set one cookie, <code>pqck_csrf</code>, which protects our forms against cross-site attacks. We use no analytics, advertising or tracking cookies, no third-party scripts and no third-party fonts.</p>
+        </section>
 
-  <h2>Who else sees your data</h2>
-  <p>Our hosting provider runs the servers that store it. We do not share it with anyone else unless the law requires us to.</p>
+        <section id="ip" aria-labelledby="h-ip">
+          <h2 id="h-ip"><span class="n">03</span>Raw IP addresses</h2>
+          <p>We do not store raw IP addresses or write them to our logs. Our logs record the page, the response code and the time taken.</p>
+        </section>
 
-  <h2>Your choices</h2>
-  <ul>
-    <li>Ask us to delete a result or your audit request at any time.</li>
-    <li>Domain owners can block all checks of their domain on the <a href="/opt-out">opt-out page</a>.</li>
-    <li>For code you cannot upload, use the open-source command-line tool or GitHub Action instead.</li>
-  </ul>
+        <section id="sharing" aria-labelledby="h-sharing">
+          <h2 id="h-sharing"><span class="n">04</span>Who else sees your data</h2>
+          <p>Our servers run on Google Cloud in the United States, and that is where the data above is stored. Cloudflare provides our DNS and forwards email sent to our addresses. We do not share your data with anyone else unless the law requires us to.</p>
+        </section>
 
-  <h2>Contact</h2>
-  <p>{% if site.contact_email %}<a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}See our <a href="/.well-known/security.txt">security.txt</a>{% endif %}.</p>
-</article>
+        <section id="choices" aria-labelledby="h-choices">
+          <h2 id="h-choices"><span class="n">05</span>Your choices</h2>
+          <ul>
+            <li>Ask us to delete a result or your audit request at any time.</li>
+            <li>Domain owners can block all checks of their domain on the <a href="/opt-out">opt-out page</a>.</li>
+            <li>For code you cannot upload, use the open-source command-line tool or GitHub Action instead.</li>
+          </ul>
+        </section>
+
+        <section id="contact" aria-labelledby="h-contact">
+          <h2 id="h-contact"><span class="n">06</span>Contact</h2>
+          <p>{% if site.contact_email %}<a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}See our <a href="/.well-known/security.txt">security.txt</a>{% endif %}.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}

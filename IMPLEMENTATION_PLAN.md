@@ -946,7 +946,7 @@ pqcheckup --version
 - A failure returns 403.
 
 **Headers on every response:**
-- `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
+- `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: same-origin` (`no-referrer` makes browsers send `Origin: null` on same-site form posts, which the production Origin check refuses)
 - `X-Frame-Options: DENY`

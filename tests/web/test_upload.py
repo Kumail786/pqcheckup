@@ -29,7 +29,7 @@ def test_valid_zip_gives_private_code_result(web: Web) -> None:
     assert 'class="grade-badge grade-f"' in text
     assert "Private result" in text and "deleted 24 hours after the check" in text
     assert "Share this result" not in text and "share-url" not in text
-    assert page.headers["x-robots-tag"] == "noindex"
+    assert page.headers["x-robots-tag"] == "noindex, nofollow"
     for suffix in ("report.html", "results.sarif", "cbom.json", "report.json"):
         assert f'href="{location}/{suffix}"' in text
     label, names, options = web.scanner.code_calls[0]

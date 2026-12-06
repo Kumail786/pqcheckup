@@ -504,7 +504,7 @@ def probe_tls(
         )
     if realistic_status == "failed" and realistic is not None:
         errors.append(
-            "a full-size post-quantum ClientHello (about 1.5 KB) failed "
+            "a full-size post-quantum ClientHello (about 1.4 KB) failed "
             f"({realistic.outcome.value}: {realistic.detail or 'no detail'}) although small "
             "ClientHellos work; some servers and middleboxes break on large hellos"
         )

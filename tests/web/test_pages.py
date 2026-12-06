@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 
@@ -31,7 +32,8 @@ def test_pages_render(web: Web, path: str, heading: str) -> None:
     response = web.client.get(path)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
-    assert heading in response.text
+    # Headings may wrap one phrase in <em> for the display face; compare the text only.
+    assert heading in re.sub(r"</?em>", "", response.text)
     assert '<link rel="stylesheet" href="/static/app.css">' in response.text
     assert '<script src="/static/app.js" defer></script>' in response.text
 
@@ -56,8 +58,17 @@ def test_assets_and_text_endpoints(web: Web, path: str, ctype: str) -> None:
 
 def test_landing_explains_in_three_lines(web: Web) -> None:
     text = web.client.get("/").text
-    assert len(re.findall(r'<p class="lede">', text)) == 3
-    assert "Free, no sign-up" in text
+    # The hero explains itself in three short lines: eyebrow, heading and one lede sentence.
+    hero = text.split('<section class="band hero"', 1)[1].split("</section>", 1)[0]
+    assert re.search(
+        r'<p class="eyebrow"><span>Free</span><span>No sign-up</span>'
+        r"<span>About 30 seconds</span></p>",
+        hero,
+    )
+    assert "Is your website ready for <em>post-quantum</em> encryption?" in hero
+    ledes = re.findall(r'<p class="lede">([^<]+)</p>', hero)
+    assert len(ledes) == 1 and ledes[0].count(".") <= 2
+    assert "Free, no sign-up" in text  # repeated under the closing form
     for name in ('name="domain"', 'name="port"', 'name="ssh"', 'name="ssh_authorized"'):
         assert name in text
     assert "I own this host or am authorized to test it" in text
@@ -67,8 +78,10 @@ def test_landing_explains_in_three_lines(web: Web) -> None:
 
 def test_robots_and_security_txt(web: Web) -> None:
     robots = web.client.get("/robots.txt").text
-    for path in ("/r/", "/c/", "/api/"):
-        assert f"Disallow: {path}" in robots
+    # Result pages must stay crawlable so crawlers see their noindex; only /api/ is disallowed.
+    assert "Disallow: /api/" in robots
+    for path in ("/r/", "/c/"):
+        assert f"Disallow: {path}" not in robots
     sec = web.client.get("/.well-known/security.txt").text
     assert re.search(r"^Contact: \S+", sec, re.M)
     assert re.search(r"^Expires: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", sec, re.M)
@@ -91,10 +104,13 @@ def test_about_renders_rubric_and_probes(web: Web) -> None:
     text = web.client.get("/about").text
     base = grading.RUBRIC_BASE or content.RUBRIC_FALLBACK["base"]
     caps = grading.RUBRIC_CAPS or content.RUBRIC_FALLBACK["caps"]
-    first_base = next(iter(base[0].values()))
-    first_cap = next(iter(caps[0].values()))
-    assert str(first_base) in text
-    assert str(first_cap) in text
+    # Readers see the plain-language meaning and trigger, not internal status codes or cap ids.
+    assert html.escape(str(base[0]["meaning"]), quote=False) in text
+    assert html.escape(str(caps[0]["trigger"]), quote=False) in text
+    for row in base:
+        assert f"<td>{row['status']}</td>" not in text
+    for row in caps:
+        assert f"<td>{row['id']}</td>" not in text
     assert "pqcheckup/0.1.0 (post-quantum readiness check; +http://localhost:8080/about)" in text
     assert "SSH-2.0-pqcheckup_0.1.0" in text
     if content.scanning_doc_table() is None:

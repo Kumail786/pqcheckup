@@ -1,3 +1,4 @@
+{% import "_macros.html" as ui %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,44 +6,77 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Post-Quantum Checkup: post-quantum readiness check{% endblock %}</title>
 <meta name="description" content="Free check: does your website already use post-quantum key exchange? Get an A–F grade, the exact fix for your platform and the deadlines that apply to you.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6f4ee">
 {% block robots %}{% endblock %}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 {% block head %}{% endblock %}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-  <div class="wrap header-row">
-    <a class="brand" href="/" aria-label="Post-Quantum Checkup home">
-      <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
-        <path d="M16 2.5 4.5 6.8v8.6c0 7.1 4.8 12.4 11.5 14.1 6.7-1.7 11.5-7 11.5-14.1V6.8L16 2.5Z" fill="currentColor"/>
-        <circle cx="11.5" cy="12" r="1.6" fill="#fff"/><circle cx="16" cy="12" r="1.6" fill="#fff"/><circle cx="20.5" cy="12" r="1.6" fill="#fff"/>
-        <circle cx="11.5" cy="16.5" r="1.6" fill="#fff"/><circle cx="16" cy="16.5" r="1.6" fill="#fff" opacity=".55"/><circle cx="20.5" cy="16.5" r="1.6" fill="#fff"/>
-        <circle cx="16" cy="21" r="1.6" fill="#fff"/>
-      </svg>
-      <span>Post-Quantum Checkup</span>
+  <div class="frame header-row">
+    <a class="site-brand" href="/" aria-label="Post-Quantum Checkup home">
+      {{ ui.brand_mark() }}
+      <span class="brand-name"><b>Post-Quantum</b> <span>Checkup</span></span>
     </a>
+    <a class="btn btn-small header-cta" href="/audit"{% if path == "/audit" %} aria-current="page"{% endif %}>Full audit</a>
     <nav class="site-nav" aria-label="Main">
       <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Check a website</a>
       <a href="/code"{% if path == "/code" %} aria-current="page"{% endif %}>Check code</a>
       <a href="/about"{% if path == "/about" %} aria-current="page"{% endif %}>How it works</a>
+      <a class="btn btn-small nav-cta" href="/audit"{% if path == "/audit" %} aria-current="page"{% endif %}>Full audit</a>
     </nav>
   </div>
 </header>
-<main id="main" class="wrap">
+<main id="main">
 {% block content %}{% endblock %}
 </main>
 <footer class="site-footer">
-  <div class="wrap">
-    <nav class="footer-nav" aria-label="Footer">
-      <a href="/about">How it works</a>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/opt-out">Opt out of scanning</a>
-      <a href="/.well-known/security.txt">Security contact</a>
-    </nav>
-    <p class="fine">Post-Quantum Checkup {{ site.version }}. Open-source engine (Apache-2.0). No trackers and no third-party scripts; the only cookie protects our forms.</p>
+  <div class="frame">
+    <div class="footer-grid">
+      <div class="footer-about">
+        <a class="site-brand" href="/" aria-label="Post-Quantum Checkup home">
+          {{ ui.brand_mark() }}
+          <span class="brand-name"><b>Post-Quantum</b> <span>Checkup</span></span>
+        </a>
+        <p>A readiness check for post-quantum key exchange. It is not a certification.</p>
+      </div>
+      <nav aria-labelledby="footer-product">
+        <h2 id="footer-product">Product</h2>
+        <ul>
+          <li><a href="/">Check a website</a></li>
+          <li><a href="/code">Check code</a></li>
+          <li><a href="/audit">Full audit</a></li>
+          <li><a href="/about#grading">How we grade</a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="footer-trust">
+        <h2 id="footer-trust">Trust</h2>
+        <ul>
+          <li><a href="/about">What we send</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+          <li><a href="/opt-out">Opt out of scanning</a></li>
+          <li><a href="/.well-known/security.txt">Security contact</a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="footer-oss">
+        <h2 id="footer-oss">Open source</h2>
+        <ul>
+          <li><a href="{{ site.repo_url }}" rel="noopener noreferrer">Source on GitHub</a></li>
+          <li><a href="{{ site.repo_url }}/blob/main/LICENSE" rel="noopener noreferrer">Apache-2.0 licence</a></li>
+          <li><a href="{{ site.repo_url }}/blob/main/docs/scanning.md" rel="noopener noreferrer">Scanning notes</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="fine">
+      <span>Post-Quantum Checkup {{ site.version }} · Apache-2.0</span>
+      <span>No trackers. No third-party scripts. One cookie, for our forms.</span>
+    </p>
   </div>
 </footer>
 <script src="/static/app.js" defer></script>

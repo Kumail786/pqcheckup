@@ -151,9 +151,9 @@ def why_it_matters(category: str, rule_id: str = "") -> str:
 
 GRADE_MEANINGS: Mapping[str, str] = {
     "A": "Post-quantum key exchange by default.",
-    "B": "Post-quantum ready with one gap to close.",
-    "C": "Partly ready; something blocks post-quantum key exchange.",
-    "D": "Not ready; classical key exchange only.",
+    "B": "Post-quantum supported, with a gap to close.",
+    "C": "Partly ready: a blocker or a serious gap.",
+    "D": "Not ready: classical key exchange only, or weak SSH.",
     "F": "Broken today or no TLS 1.3.",
     "?": "Not graded.",
 }
@@ -697,7 +697,7 @@ PROBES: Sequence[str] = (
     "A hello offering X25519MLKEM768 and x25519, to see which one the server prefers.",
     "A browser-like hello with a real ML-KEM-768 key share, to catch dropped large handshakes.",
     "Short hellos for TLS 1.0, 1.1 and 1.2, to see which old versions are accepted.",
-    "A normal TLS connection to read the certificate chain.",
+    "A normal TLS connection to read the certificate chain (a second one only if the first fails).",
     "One HTTPS HEAD request to read the server headers, which name the software in use.",
     "If the site offers HTTP/3, one or two QUIC hellos over UDP, to see what HTTP/3 browsers get.",
     "If asked, one SSH connection that reads the server's algorithm list and then closes.",

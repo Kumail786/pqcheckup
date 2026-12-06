@@ -41,6 +41,7 @@ __all__ = [
     "run_code_scan",
     "run_isolated",
     "strip_snippets",
+    "strip_source_text",
 ]
 
 MAX_RESULT_BYTES = 16 * 2**20
@@ -58,14 +59,26 @@ class ChildOutcome:
     detail: str = ""
 
 
-def strip_snippets(obj: Report | CodeScanResult | None) -> None:
-    """Web mode never stores code snippets (defence in depth over ``include_snippets=False``)."""
+def strip_source_text(obj: Report | CodeScanResult | None) -> None:
+    """Web uploads keep no text copied from the uploaded files beyond what the report needs.
+
+    Every finding loses its ``snippet`` (defence in depth over ``include_snippets=False``) and its
+    ``evidence``: matched values such as config directive values, regex captures from source
+    lines, dependency names and versions, PEM labels. They would otherwise be stored and served
+    in ``report.json``. Titles, messages, paths, line numbers and key metadata
+    (``CodeScanResult.key_material``) are kept.
+    """
     if obj is None:
         return
     for finding in obj.findings:
         finding.snippet = None
+        finding.evidence = {}
     if isinstance(obj, Report):
-        strip_snippets(obj.code)
+        strip_source_text(obj.code)
+
+
+# Older name, kept for callers and tests that predate evidence stripping.
+strip_snippets = strip_source_text
 
 
 def run_code_scan(
@@ -81,9 +94,9 @@ def run_code_scan(
 
     with code_sources.open_zip(zip_path, label=label) as source:
         result = scanner.scan_code(source, options, progress)
-    strip_snippets(result)
+    strip_source_text(result)
     report = scanner.build_report([], result, options, scan_id=scan_id)
-    strip_snippets(report)
+    strip_source_text(report)
     return report
 
 
@@ -188,6 +201,8 @@ def run_isolated(
     ``scanner`` must be picklable (``EngineScanner`` is). Never raises for problems inside the
     child; raises only if the child cannot be started.
     """
+    from pqcheckup.web.security import log_ref  # parent only: keeps the child's imports small
+
     ctx = multiprocessing.get_context("spawn")
     receiver, sender = ctx.Pipe(duplex=False)
     proc = ctx.Process(
@@ -202,7 +217,7 @@ def run_isolated(
             max(0, memory_bytes),
             int(time_limit_s) + 1,
         ),
-        name=f"pqcheckup-code-{scan_id[:6]}",
+        name=f"pqcheckup-code-{log_ref(scan_id)}",
         daemon=True,
     )
     try:

@@ -1,31 +1,65 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Check your code for quantum-vulnerable cryptography · Post-Quantum Checkup{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Check your code</h1>
-  <p class="lede">Upload a zip of your source code. We list the cryptography that a future quantum computer could break, and what to change.</p>
-</section>
+<section class="band hero" aria-labelledby="code-title">
+  <div class="hero-dots" aria-hidden="true"></div>
+  <div class="frame">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span>Free</span><span>Private result</span><span>Deleted after {{ site.code_retention_hours }} hours</span></p>
+        <h1 class="display" id="code-title">Check your code</h1>
+        <p class="lede">Upload a zip of your source code. We list the cryptography that a future quantum computer could break, and what to change.</p>
 
-<form class="card" method="post" action="/code" enctype="multipart/form-data">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {% if error %}
-  <div class="alert alert-error" role="alert">{{ error }}</div>
-  {% endif %}
-  <div class="field">
-    <label for="archive">Zip file <span class="muted">(up to {{ site.max_upload_mb }} MB)</span></label>
-    <input id="archive" name="archive" type="file" accept=".zip,application/zip" required>
-    <p class="hint">Tip: leave out <code>node_modules</code>, build output and vendored folders to stay under the limit.</p>
+        <nav class="mode-tabs" aria-label="What to check">
+          <a href="/">{{ ui.icon("globe") }} Website</a>
+          <a href="/code" aria-current="page">{{ ui.icon("code") }} Code (.zip)</a>
+        </nav>
+        <form class="upload-form" method="post" action="/code" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% if error %}
+          <div class="alert alert-error" role="alert">{{ error }}</div>
+          {% endif %}
+          <div class="dropzone" data-dropzone>
+            <span class="glyph" aria-hidden="true">{{ ui.icon("upload") }}</span>
+            <label for="archive">Choose a zip file <span class="muted">or drop it here</span></label>
+            <p class="hint" id="archive-hint">Up to {{ site.max_upload_mb }} MB. Leave out <code>node_modules</code>, build output and vendored folders.</p>
+            <input id="archive" name="archive" type="file" accept=".zip,application/zip" required aria-describedby="archive-hint">
+          </div>
+          <button class="btn btn-primary btn-block btn-tall" type="submit">Upload and check {{ ui.icon("arrow") }}</button>
+        </form>
+        <p class="fine-links">Only upload code you are allowed to share with us. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+      </div>
+
+      <div class="code-side">
+        <section aria-labelledby="happens-title">
+          <span class="label" id="happens-title">What happens to your code</span>
+          <ul class="ruled">
+            <li>{{ ui.icon("check") }}<span>We read the zip where it is. We never unpack it to disk and never run anything in it.</span></li>
+            <li>{{ ui.icon("check") }}<span>The upload is deleted as soon as the check ends.</span></li>
+            <li>{{ ui.icon("check") }}<span>The result is private to whoever has the link. It shows file names, line numbers and the rule that matched, never your code.</span></li>
+            <li>{{ ui.icon("check") }}<span>The result is deleted after {{ site.code_retention_hours }} hours.</span></li>
+          </ul>
+        </section>
+        <div class="panel">
+          <div class="way">
+            <div class="way-head"><span class="n">Sensitive code?</span></div>
+            <h2 class="way-title">Run the same check on your machine</h2>
+            <p>The command-line tool is open source. Your code never leaves your machine.</p>
+            <div class="term">
+              <div class="term-line">{% set repo_head, repo_sep, repo_tail = site.repo_url.partition("github.com/") %}<code id="cli-install">pipx install git+{{ repo_head }}{{ repo_sep }}<wbr>{{ repo_tail }}</code><button type="button" class="btn" data-copy-target="cli-install" hidden>Copy</button></div>
+              <div class="term-line"><code id="cli-run">pqcheckup code .</code><button type="button" class="btn" data-copy-target="cli-run" hidden>Copy</button></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="label">Languages the code check reads</span>
+          <ul class="lang-list">
+            {% for lang in site.code_languages %}<li>{{ lang }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
   </div>
-  <button class="btn btn-primary btn-wide" type="submit">Upload and check</button>
-</form>
-
-<section class="card explainer">
-  <h2>What happens to your code</h2>
-  <ul class="ticks">
-    <li>We read the zip where it is. We never unpack it to disk and never run anything in it.</li>
-    <li>The upload is deleted as soon as the check ends.</li>
-    <li>The result is private to whoever has the link, shows no code snippets, and is deleted after {{ site.code_retention_hours }} hours.</li>
-  </ul>
-  <p class="muted">Sensitive code? Use the free command-line tool or the GitHub Action instead. Your code then never leaves your machine.</p>
 </section>
 {% endblock %}

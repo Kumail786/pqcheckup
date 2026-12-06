@@ -7,6 +7,13 @@ jobs and the cleanup thread. ``PQCHECKUP_SYNC_JOBS=1`` runs jobs inline (tests o
 ``ScannerPort`` is the frozen seam to the engine (``pqcheckup.ports``); :class:`EngineScanner` is
 the default implementation and resolves every engine function through its module at call time, so
 tests and the integration phase can patch them.
+
+Times: a row's ``created_at`` is when its handshakes were first requested and ``finished_at`` when
+they completed. A re-filtered or cache-reused row copies both from the row it was built from, so
+it expires with that row and can never look like a fresh scan. The 1-hour cache also checks the
+handshake time stored in ``raw_json`` (``EndpointResult.scanned_at``).
+
+Logs never contain a result id (ids are secret links), only :func:`log_ref` of it.
 """
 
 from __future__ import annotations
@@ -39,10 +46,13 @@ from pqcheckup.models import (
 )
 from pqcheckup.ports import ScannerPort
 from pqcheckup.web.config import Settings
-from pqcheckup.web.db import Database, ScanRow, iso_at
-from pqcheckup.web.isolation import ChildOutcome, run_code_scan, run_isolated, strip_snippets
+from pqcheckup.web.db import Database, ScanRow, iso_at, parse_iso
+from pqcheckup.web.isolation import ChildOutcome, run_code_scan, run_isolated, strip_source_text
+from pqcheckup.web.security import log_ref
 
 __all__ = [
+    "EVENT_REF_RETENTION_S",
+    "IP_HASH_RETENTION_S",
     "UPLOAD_PREFIX",
     "Busy",
     "EngineScanner",
@@ -60,6 +70,9 @@ OPTOUT_TOKEN_TTL_S = 48 * 3600.0
 PROGRESS_INTERVAL_S = 1.0
 CODE_DEADLINE_S = 120.0
 MAX_PROGRESS_LEN = 200
+# Privacy promises: IP hashes and the result link of a usage event are kept for 24 hours.
+IP_HASH_RETENTION_S = 24 * 3600.0
+EVENT_REF_RETENTION_S = 24 * 3600.0
 
 MSG_BLOCKED = (
     "This name points to a private or reserved address, so we did not scan it. "
@@ -165,6 +178,17 @@ class _ThrottledProgress:
 def _blocked_error(ep: EndpointResult) -> bool:
     text = (ep.error or "").lower()
     return text.startswith("blocked") or "private or reserved" in text
+
+
+def handshake_time(row: ScanRow) -> str | None:
+    """``scanned_at`` of the endpoint result stored in ``row.raw_json`` (``None`` if unreadable)."""
+    if row.raw_json is None:
+        return None
+    try:
+        value = json.loads(row.raw_json).get("scanned_at")
+    except (ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) and value else None
 
 
 def frameworks_label(frameworks: Sequence[str]) -> tuple[str, ...]:
@@ -283,7 +307,11 @@ class JobManager:
 
     # ------------------------------------------------------------------ endpoint scans
     def find_reusable(self, spec: TargetSpec, ssh: bool) -> tuple[str, ScanRow] | None:
-        """``("inflight", row)`` for a queued/running scan, ``("cache", row)`` for a recent one."""
+        """``("inflight", row)`` for a queued/running scan, ``("cache", row)`` for a recent one.
+
+        "Recent" means the handshakes themselves ran within the cache TTL: re-filtered rows keep
+        the original times, and the stored ``scanned_at`` is checked too.
+        """
         target = f"{spec.host}:{spec.port}"
         inflight = self.db.find_inflight(target, ssh)
         if inflight is not None:
@@ -292,7 +320,9 @@ class JobManager:
             since = iso_at(self.clock() - self.settings.cache_ttl_s)
             cached = self.db.find_cached(target, ssh, since)
             if cached is not None:
-                return "cache", cached
+                scanned = handshake_time(cached)
+                if scanned is not None and scanned >= since:
+                    return "cache", cached
         return None
 
     def rebuild_from_cache(
@@ -300,12 +330,18 @@ class JobManager:
     ) -> str:
         """New result row whose report is rebuilt from ``source.raw_json`` with ``options``.
 
-        Pure computation: the network is never touched.
+        Pure computation: the network is never touched. The new row keeps ``source``'s
+        ``created_at`` and ``finished_at``: it expires with the original (retention is never
+        extended) and it is never newer cache than the handshakes it holds. The requester's IP
+        hash is stored only while the row is younger than 24 hours.
         """
         if source.raw_json is None:
             raise ValueError("cached scan has no raw result")
         scan_id = new_scan_id()
-        now = iso_at(self.clock())
+        created_at = source.created_at
+        finished_at = source.finished_at or source.created_at
+        if parse_iso(created_at) < self.clock() - IP_HASH_RETENTION_S:
+            requester_hash = ""
         self.db.create_scan(
             scan_id=scan_id,
             kind="endpoint",
@@ -313,7 +349,7 @@ class JobManager:
             ssh=source.ssh,
             options_json=serialization.dumps(options, indent=None),
             requester_hash=requester_hash,
-            created_at=now,
+            created_at=created_at,
             state="running",
         )
         try:
@@ -324,11 +360,11 @@ class JobManager:
                 raw_json=source.raw_json,
                 report_json=serialization.dumps(report, indent=None),
                 grade=report.summary.overall_grade.value,
-                finished_at=iso_at(self.clock()),
+                finished_at=finished_at,
             )
         except Exception:
-            log.exception("report rebuild failed for scan %s", scan_id)
-            self.db.fail_scan(scan_id, MSG_INTERNAL, iso_at(self.clock()))
+            log.exception("report rebuild failed for result %s", log_ref(scan_id))
+            self.db.fail_scan(scan_id, MSG_INTERNAL, finished_at)
         self._event("scan_created", scan_id)
         return scan_id
 
@@ -376,13 +412,15 @@ class JobManager:
                     holder["error"] = exc
 
             worker = threading.Thread(
-                target=work, name=f"pqcheckup-scan-{scan_id[:6]}", daemon=True
+                target=work, name=f"pqcheckup-scan-{log_ref(scan_id)}", daemon=True
             )
             worker.start()
             worker.join(budget)
             if worker.is_alive():
                 progress.close()
-                log.warning("scan %s exceeded the %.0f s hard budget", scan_id, budget)
+                log.warning(
+                    "result %s: scan exceeded the %.0f s hard budget", log_ref(scan_id), budget
+                )
                 self.db.fail_scan(scan_id, MSG_TIMEOUT.format(s=int(budget)), iso_at(self.clock()))
                 return
             progress.close()
@@ -408,7 +446,7 @@ class JobManager:
         except (ResolutionError, InvalidTarget):
             self.db.fail_scan(scan_id, MSG_UNRESOLVED, iso_at(self.clock()))
         except Exception:
-            log.exception("endpoint scan %s failed", scan_id)
+            log.exception("endpoint scan of result %s failed", log_ref(scan_id))
             self.db.fail_scan(scan_id, MSG_INTERNAL, iso_at(self.clock()))
 
     # ------------------------------------------------------------------ code scans
@@ -430,7 +468,7 @@ class JobManager:
         try:
             self.db.fail_scan(scan_id, message, iso_at(self.clock()))
         except Exception:
-            log.exception("could not mark scan %s as failed", scan_id)
+            log.exception("could not mark result %s as failed", log_ref(scan_id))
 
     def submit_code(
         self, upload_dir: Path, zip_path: Path, *, label: str, requester_hash: str
@@ -496,26 +534,29 @@ class JobManager:
         if outcome.kind != "ok":
             return outcome
         report = serialization.load_report(outcome.report_json)
-        strip_snippets(report)
+        strip_source_text(report)
         return report
 
     def _code_failure(self, scan_id: str, outcome: ChildOutcome) -> str:
+        ref = log_ref(scan_id)
         if outcome.kind == "rejected":
             return f"Archive rejected: {outcome.detail}"
         if outcome.kind == "timeout":
             log.warning(
-                "code scan %s killed at the %.0f s limit", scan_id, self.settings.code_hard_limit_s
+                "code scan of result %s killed at the %.0f s limit",
+                ref,
+                self.settings.code_hard_limit_s,
             )
             return MSG_CODE_TIMEOUT
         if outcome.kind == "memory":
-            log.warning("code scan %s ran out of memory", scan_id)
+            log.warning("code scan of result %s ran out of memory", ref)
             return MSG_CODE_MEMORY
         if outcome.kind == "too_large":
-            log.warning("code scan %s result exceeded the size cap", scan_id)
+            log.warning("code scan of result %s exceeded the size cap", ref)
             return MSG_CODE_TOO_LARGE
         if outcome.kind == "interrupted":
             return MSG_INTERRUPTED
-        log.error("code scan %s failed in its worker process: %s", scan_id, outcome.detail)
+        log.error("code scan of result %s failed in its worker process: %s", ref, outcome.detail)
         return MSG_INTERNAL
 
     def _run_code(
@@ -544,7 +585,7 @@ class JobManager:
         except MemoryError:
             self._fail_quietly(scan_id, MSG_CODE_MEMORY)
         except Exception:
-            log.exception("code scan %s failed", scan_id)
+            log.exception("code scan of result %s failed", log_ref(scan_id))
             self._fail_quietly(scan_id, MSG_INTERNAL)
         finally:
             progress.close()
@@ -576,7 +617,12 @@ class JobManager:
         return removed
 
     def cleanup_once(self) -> dict[str, int]:
-        """One retention pass (§8.3); also used by ``pqcheckup-admin purge``."""
+        """One retention pass (§8.3); also used by ``pqcheckup-admin purge``.
+
+        Besides deleting expired rows it blanks every IP hash older than 24 hours (rate-limit
+        events are deleted; result rows keep everything else) and unlinks usage events older
+        than 24 hours from their result (``ref`` -> NULL; the counts stay).
+        """
         now = self.clock()
         s = self.settings
         counts = {
@@ -586,11 +632,17 @@ class JobManager:
             "endpoint_scans": self.db.delete_scans_before(
                 "endpoint", iso_at(now - s.result_retention_days * 86400)
             ),
-            "rate_events": self.db.delete_rate_events_before(now - 86400),
+            "requester_hashes": self.db.clear_requester_hashes_before(
+                iso_at(now - IP_HASH_RETENTION_S)
+            ),
+            "event_refs": self.db.clear_event_refs_before(iso_at(now - EVENT_REF_RETENTION_S)),
+            "rate_events": self.db.delete_rate_events_before(now - IP_HASH_RETENTION_S),
             "uploads": self.sweep_uploads(),
             "optout_tokens": self.db.delete_optout_tokens_before(iso_at(now - OPTOUT_TOKEN_TTL_S)),
             "blocklist_expired": self.db.delete_expired_blocklist(iso_at(now)),
         }
+        if any(counts.values()):
+            self.db.checkpoint()  # do not leave the old values in the WAL file
         return counts
 
     def _cleanup_loop(self) -> None:
@@ -614,5 +666,5 @@ class JobManager:
             if isinstance(data, dict):
                 return serialization.from_dict(ScanOptions, data)
         except (TypeError, ValueError):
-            log.warning("scan %s has unreadable options", row.id)
+            log.warning("result %s has unreadable options", log_ref(row.id))
         return ScanOptions()

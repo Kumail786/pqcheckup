@@ -10,7 +10,12 @@
   ``PQCHECKUP_TRUST_PROXY=fly``; with ``local`` (Caddy on the same host or Docker network) the last
   ``X-Forwarded-For`` entry is trusted only from a loopback or private peer. Raw IPs are never
   stored or logged.
-* **Logging:** method, route template, status and duration only (no IPs, no query strings).
+* **Logging:** method, route template, status and duration only (no IPs, no query strings, no
+  result ids). Result ids are secret links, so other log lines name a result by
+  :func:`log_ref` (a short SHA-256), never by its id.
+* **Indexing:** every ``/r/``, ``/c/``, ``/api/r/`` and ``/api/c/`` response (pages, downloads,
+  status JSON, errors) carries ``X-Robots-Tag: noindex, nofollow``. ``robots.txt`` does not
+  block those paths, so crawlers can see that header.
 """
 
 from __future__ import annotations
@@ -38,6 +43,8 @@ __all__ = [
     "CSRF_COOKIE",
     "CSRF_FIELD",
     "DOWNLOAD_HTML_CSP",
+    "RESULT_PATH_PREFIXES",
+    "ROBOTS_NOINDEX",
     "BodyLimitMiddleware",
     "BodyTooLarge",
     "RequestLogMiddleware",
@@ -47,6 +54,7 @@ __all__ = [
     "csrf_token_for",
     "ip_hash",
     "ip_key",
+    "log_ref",
     "set_csrf_cookie",
     "strip_controls",
     "verify_csrf",
@@ -56,7 +64,8 @@ log = logging.getLogger("pqcheckup.web")
 
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-    "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+    "base-uri 'none'"
 )
 # Downloaded HTML reports: sandboxed (no scripts, opaque origin); their CSS is inline by design.
 DOWNLOAD_HTML_CSP = (
@@ -74,6 +83,9 @@ BASE_HEADERS: tuple[tuple[str, str], ...] = (
     ("cross-origin-opener-policy", "same-origin"),
 )
 HSTS = "max-age=31536000"
+ROBOTS_NOINDEX = "noindex, nofollow"
+# Private result pages, their downloads and their status APIs.
+RESULT_PATH_PREFIXES = ("/r/", "/c/", "/api/r/", "/api/c/")
 
 CSRF_COOKIE = "pqck_csrf"
 CSRF_FIELD = "csrf_token"
@@ -185,6 +197,16 @@ def ip_hash(settings: Settings, ip: str) -> str:
     return hmac.new(settings.secret_bytes, b"ip|" + key, hashlib.sha256).hexdigest()[:32]
 
 
+def log_ref(scan_id: str) -> str:
+    """How logs name a result: the first 10 hex digits of SHA-256 of its id.
+
+    Result ids are capability links (anyone with one can open the result), so they never go to
+    a log. The 40-bit digest is enough to match log lines to each other and, for an operator who
+    already has the id, to a row; it cannot be turned back into the id.
+    """
+    return hashlib.sha256(scan_id.encode("utf-8", "replace")).hexdigest()[:10]
+
+
 # --------------------------------------------------------------------------- CSRF
 def _csrf_sig(settings: Settings, token: str) -> str:
     return hmac.new(settings.secret_bytes, b"csrf|" + token.encode(), hashlib.sha256).hexdigest()[
@@ -283,6 +305,8 @@ class SecurityHeadersMiddleware:
                     headers["content-security-policy"] = CSP
                 for name, value in BASE_HEADERS:
                     headers[name] = value
+                if str(scope.get("path", "")).startswith(RESULT_PATH_PREFIXES):
+                    headers["x-robots-tag"] = ROBOTS_NOINDEX
                 if self.production:
                     headers["strict-transport-security"] = HSTS
             await send(message)

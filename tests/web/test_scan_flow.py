@@ -58,7 +58,10 @@ def test_scanner_receives_safe_web_options(web: Web) -> None:
 def test_no_situation_means_all_frameworks(web: Web) -> None:
     scan_id = web.scan_id()
     assert web.scanner.endpoint_calls[0][1].frameworks == ("all",)
-    assert "Showing every framework we track." in web.client.get(f"/r/{scan_id}").text
+    assert (
+        "Showing deadlines from every framework we track that relate to this result."
+        in web.client.get(f"/r/{scan_id}").text
+    )
 
 
 def test_port_8443_and_url_input(web: Web) -> None:

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}{{ spec.host }}: post-quantum readiness result · Post-Quantum Checkup{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block head %}
@@ -7,115 +8,174 @@
 {% endblock %}
 {% block content %}
 {% if state in ("queued", "running") %}
-<section class="card pending" data-status-url="/api/r/{{ row.id }}/status">
-  <div class="spinner" aria-hidden="true"></div>
-  <h1>Checking {{ spec.host }}…</h1>
-  <p id="progress-text" class="progress" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Starting…") }}</p>
-  <p class="muted">This usually takes about 30 seconds. The page updates by itself. <a href="/r/{{ row.id }}">Refresh</a></p>
+{# ------------------------------------------------------------------ pending #}
+{% set prefix = (row.target ~ ": ")|lower %}
+{% set msg = (row.progress or "")|lower %}
+{% if msg.startswith(prefix) %}{% set msg = msg[prefix|length:] %}{% endif %}
+{% set stages = [("resolving", "Resolve the name"), ("tls", "TLS handshakes"), ("certificate", "Certificate and headers"), ("http/3", "HTTP/3, if offered")] %}
+{% if row.ssh %}{% set stages = stages + [("ssh", "SSH key exchange")] %}{% endif %}
+{% set stages = stages + [("done", "Grade and report")] %}
+{% set ns = namespace(current=-1) %}
+{% for key, _ in stages %}{% if msg.startswith(key) %}{% set ns.current = loop.index0 %}{% endif %}{% endfor %}
+<section class="band pending">
+  <div class="frame">
+    <div class="pending-panel" data-status-url="/api/r/{{ row.id }}/status" data-prefix="{{ row.target|lower }}: ">
+      <div class="pending-head">
+        <div class="spinner" aria-hidden="true"></div>
+        <h1>Checking <span>{{ spec.host }}</span>…</h1>
+      </div>
+      <ol class="stages" aria-label="Steps of the check">
+        {% for key, label in stages %}
+        {% set cls = "is-active" if loop.index0 == ns.current else ("is-done" if loop.first and ns.current > 0 else "") %}
+        <li data-stage="{{ key }}"{% if cls %} class="{{ cls }}"{% endif %}><span>{{ label }}</span><span class="state">{% if loop.index0 == ns.current %}now{% elif loop.first and ns.current > 0 %}done{% endif %}</span></li>
+        {% endfor %}
+      </ol>
+      <p id="progress-text" class="progress-line" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Starting…") }}</p>
+      <div class="pending-foot">
+        <p>This usually takes about 30 seconds. The page updates by itself. <a href="/r/{{ row.id }}">Refresh</a></p>
+      </div>
+    </div>
+  </div>
 </section>
 {% elif state == "error" %}
-<section class="card">
-  <h1>We could not finish this check</h1>
-  <p>{{ row.error or "Something went wrong." }}</p>
-  <p><a class="btn btn-primary" href="/">Check a website</a></p>
+{# ------------------------------------------------------------------ error #}
+<section class="band">
+  <div class="frame">
+    <div class="state-panel">
+      <span class="section-label">Check stopped · {{ spec.host }}</span>
+      <h1>We could not finish this check</h1>
+      <p class="error-detail">{{ row.error or "Something went wrong." }}</p>
+      <p><a class="btn btn-primary" href="/">Check a website {{ ui.icon("arrow") }}</a></p>
+    </div>
+  </div>
 </section>
 {% else %}
-<section class="card result-hero">
-  <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="PQ Readiness Grade {{ view.grade }}">{{ view.grade }}</div>
-  <div class="result-summary">
-    <p class="eyebrow">PQ Readiness Grade · {{ spec.host }}{% if spec.port != 443 %}:{{ spec.port }}{% endif %}{% if row.ssh %} · SSH included{% endif %}</p>
-    <h1 class="verdict">{{ view.headline }}</h1>
-    {% if view.reasons %}
-    <ul class="reasons">
-      {% for reason in view.reasons %}<li>{{ reason }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <p class="muted small">Checked {{ view.scanned_at }}. This is a readiness check, not a certification.</p>
-  </div>
-</section>
-
-<aside class="card cta">
-  <p><strong>Want a second pair of eyes?</strong> We check up to 10 of your hosts and your code, then walk your team through the fixes.</p>
-  <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit</a>
-</aside>
-
-{% if view.top_fix %}
-<section class="card top-fix">
-  <h2>Fix this first</h2>
-  <p class="fix-title">{{ view.top_fix.title }}</p>
-  <p class="meta">
-    {% if view.top_fix.effort %}<span class="tag">{{ view.top_fix.effort }}</span>{% endif %}
-    {% if view.top_fix.verification %}<span class="verification">{{ view.top_fix.verification }}</span>{% endif %}
-  </p>
-  <p><a href="#actions">See the steps in the report below</a></p>
-</section>
-{% endif %}
-
-<section class="card deadlines-box">
-  <h2>Deadlines that apply to you</h2>
-  <p class="muted">{% if view.frameworks %}Shown for: {{ view.frameworks|join(", ") }}.{% else %}Showing every framework we track.{% endif %}</p>
-  {% if view.deadlines %}
-  <ul class="deadline-list">
-    {% for d in view.deadlines %}
-    <li><strong>{{ d.title }}</strong><span class="when">{{ d.when }}{% if d.reported %} <span class="tag tag-muted">reported</span>{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  {% if view.deadline_cta %}
-  <p class="cta-inline">Working towards “{{ view.deadline_cta.title }}”? <a href="/audit?scan={{ row.id }}">Get a full audit</a> with an evidence pack for your team.</p>
-  {% endif %}
-  <details class="situation">
-    <summary>Change your situation</summary>
-    <form method="post" action="/r/{{ row.id }}/situation">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <fieldset class="plain">
-        <legend>Which rules apply to you?</legend>
-        {% for s in situations %}
-        <label class="check"><input type="checkbox" name="situation" value="{{ s.key }}"{% if s.key in chosen_situations %} checked{% endif %}> <span><strong>{{ s.label }}</strong> <span class="muted">{{ s.hint }}</span></span></label>
-        {% endfor %}
-      </fieldset>
-      <div class="field">
-        <label for="shelf_life">How long must data sent to this site stay secret?</label>
-        <select id="shelf_life" name="shelf_life">
-          {% for key, label, _ in shelf_life %}
-          <option value="{{ key }}"{% if key == chosen_shelf %} selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
+{# ------------------------------------------------------------------ done: grade header #}
+<section class="band result-head" aria-labelledby="verdict">
+  <div class="frame">
+    <div class="result-top">
+      <span class="label">Website check · Result</span>
+      <a class="btn btn-small" href="/">Check another website {{ ui.icon("arrow") }}</a>
+    </div>
+    <div class="result-grade">
+      <div class="seal">
+        <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="PQ Readiness Grade {{ view.grade }}">{{ view.grade }}</div>
+        <span class="label">PQ Readiness Grade</span>
       </div>
-      <button class="btn" type="submit">Update deadlines</button>
-      <p class="hint">This re-uses this scan. Nothing is sent to the website again.</p>
-    </form>
-  </details>
-</section>
-
-<section class="card share">
-  <h2>Share this result</h2>
-  <p class="muted">Anyone with this link can see the result for {{ site.result_retention_days }} days. It is not listed or indexed anywhere.</p>
-  <div class="copy-row">
-    <input id="share-url" type="text" readonly value="{{ share_url }}" aria-label="Link to this result">
-    <button type="button" class="btn" data-copy-target="share-url" hidden>Copy link</button>
+      <div>
+        <p class="host"><span class="label">Host</span><span>{{ spec.host }}{% if spec.port != 443 %}:{{ spec.port }}{% endif %}</span>{% if row.ssh %}<span class="tag tag-soft">SSH included</span>{% endif %}</p>
+        <h1 class="verdict" id="verdict">{{ view.headline }}</h1>
+        <div class="scale-wrap">{{ ui.scale(view.grade) }}{% if view.meaning %}<span class="small ink-2">{{ view.meaning }}</span>{% endif %}</div>
+        {% if view.checks %}
+        <ul class="checks" aria-label="Why this grade">
+          {% for c in view.checks %}{{ ui.check_row(c) }}{% endfor %}
+        </ul>
+        {% endif %}
+        <p class="meta-line"><span>Checked {{ view.scanned_at }}</span><span>A readiness check, not a certification</span></p>
+      </div>
+    </div>
   </div>
-  <label class="small muted" for="share-text">Suggested text</label>
-  <textarea id="share-text" readonly rows="2">We checked {{ spec.host }} for post-quantum readiness with Post-Quantum Checkup and got grade {{ view.grade }}. {{ share_url }}</textarea>
-  <button type="button" class="btn btn-small" data-copy-target="share-text" hidden>Copy text</button>
 </section>
 
-<section class="card downloads">
-  <h2>Downloads</h2>
-  <ul class="download-list">
-    <li><a href="/r/{{ row.id }}/report.html">Full report</a> <span class="muted">HTML, prints to PDF</span></li>
-    <li><a href="/r/{{ row.id }}/report.json">Raw data</a> <span class="muted">JSON</span></li>
-    <li><a href="/r/{{ row.id }}/cbom.json">Cryptographic inventory</a> <span class="muted">CycloneDX 1.6 CBOM</span></li>
-  </ul>
-  <p class="cta-inline">Need this inventory as evidence for PCI DSS 12.3.3 or SAMA? <a href="/audit?scan={{ row.id }}">Get a full audit</a>.</p>
-</section>
+{# ------------------------------------------------------------------ done: body #}
+<section class="band result-body">
+  <div class="frame">
+    <div class="result-grid">
+      <div class="result-main">
+        {% if view.top_fix %}
+        <article class="fix-card sev-{{ view.top_fix.severity }}" aria-labelledby="fix-first">
+          <div class="fix-meta">
+            <h2 class="label" id="fix-first">Fix this first</h2>
+            <span class="tag sev-tag">{{ view.top_fix.severity }}</span>
+            {% if view.top_fix.effort %}<span class="tag tag-soft">{{ view.top_fix.effort }}</span>{% endif %}
+          </div>
+          <p class="fix-title">{{ view.top_fix.title }}</p>
+          {% if view.top_fix.verification %}<p class="verification{% if not view.top_fix.verified %} unverified{% endif %}">{{ ui.icon("check" if view.top_fix.verified else "warn") }} {{ view.top_fix.verification }}</p>{% endif %}
+          <a class="link-arrow" href="#fix-{{ view.top_fix.id }}">See the steps in the report below {{ ui.icon("arrow") }}</a>
+        </article>
+        {% elif view.grade != "?" %}
+        <article class="fix-card fix-card-none" aria-labelledby="fix-first">
+          <div class="fix-meta"><h2 class="label" id="fix-first">Fix this first</h2></div>
+          <p class="fix-title">No action needed right now.</p>
+          <a class="link-arrow" href="#summary">Read the short version in the report below {{ ui.icon("arrow") }}</a>
+        </article>
+        {% endif %}
 
-<section class="report-body" aria-label="Full report">
-  {% if fragment %}
-  {{ fragment }}
-  {% else %}
-  <div class="card"><p>The detailed report cannot be shown right now. Please use the HTML download.</p></div>
-  {% endif %}
+        <section aria-labelledby="deadlines-title">
+          <div class="block-head">
+            <h2 id="deadlines-title">Deadlines that apply to you</h2>
+            <span class="label">Days left from today</span>
+          </div>
+          <p class="muted">{% if view.frameworks %}Shown for: {{ view.frameworks|join(", ") }}.{% else %}Showing deadlines from every framework we track that relate to this result.{% endif %}</p>
+          {% if view.deadlines %}
+          <ol class="ledger ledger-light">
+            {% for d in view.deadlines %}
+            <li class="ledger-row{% if 0 <= d.days <= 90 %} soon{% endif %}{% if not d.upcoming %} past{% endif %}">
+              <span class="date"><time datetime="{{ d.iso }}">{{ d.date }}</time></span>
+              <span class="rule">{{ d.title }}{% if d.reported %} <span class="tag">reported</span>{% endif %}</span>
+              <span class="days">{{ ui.days_cell(d.days, d.issued) }}</span>
+            </li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+          {% if view.deadline_cta %}
+          <p class="rail-note">Working towards “{{ view.deadline_cta.title }}”? <a href="/audit?scan={{ row.id }}">Get a full audit</a> with an evidence pack for your team.</p>
+          {% endif %}
+          <details class="options situation">
+            <summary>Change your situation <span class="muted">Re-uses this scan</span></summary>
+            <form class="options-body" method="post" action="/r/{{ row.id }}/situation">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              {{ ui.situation_fields(situations, chosen_situations, shelf_life, chosen_shelf) }}
+              <div>
+                <button class="btn" type="submit">Update deadlines</button>
+                <p class="hint">This re-uses this scan. Nothing is sent to the website again.</p>
+              </div>
+            </form>
+          </details>
+        </section>
+      </div>
+
+      <aside class="rail" aria-label="Full audit and sharing">
+        <div class="rail-card rail-cta">
+          <span class="label">Full audit</span>
+          <h2>Want a second pair of eyes?</h2>
+          <p>We check up to 10 of your hosts and your code, then walk your team through the fixes.</p>
+          <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit {{ ui.icon("arrow") }}</a>
+        </div>
+
+        <section class="rail-card share" aria-labelledby="share-title">
+          <h2 id="share-title">Share this result</h2>
+          <p>Anyone with this link can see the result for {{ site.result_retention_days }} days. It is not listed or indexed anywhere.</p>
+          <div class="copy-row">
+            <input id="share-url" type="text" readonly value="{{ share_url }}" aria-label="Link to this result">
+            <button type="button" class="btn btn-small" data-copy-target="share-url" hidden>{{ ui.icon("copy") }} Copy link</button>
+          </div>
+          <label class="label" for="share-text">Suggested text</label>
+          <textarea id="share-text" readonly rows="3">We checked {{ spec.host }} for post-quantum readiness with Post-Quantum Checkup and got grade {{ view.grade }}. {{ share_url }}</textarea>
+          <button type="button" class="btn btn-small" data-copy-target="share-text" hidden>{{ ui.icon("copy") }} Copy text</button>
+        </section>
+      </aside>
+
+      <section class="report-sheet" aria-labelledby="downloads-title">
+        <div class="report-sheet-head">
+          <div class="sheet-title">
+            <h2 class="label" id="downloads-title">Full report and downloads</h2>
+            <p>Read it below, or download it. Need this inventory as evidence for PCI DSS 12.3.3 or SAMA? <a href="/audit?scan={{ row.id }}">Get a full audit</a>.</p>
+          </div>
+          <ul class="files files-row">
+            <li><a href="/r/{{ row.id }}/report.html">{{ ui.icon("file") }}<span class="name">Full report<small>Prints to PDF</small></span><span class="fmt">HTML</span></a></li>
+            <li><a href="/r/{{ row.id }}/report.json">{{ ui.icon("file") }}<span class="name">Raw data<small>Every probe and finding</small></span><span class="fmt">JSON</span></a></li>
+            <li><a href="/r/{{ row.id }}/cbom.json">{{ ui.icon("file") }}<span class="name">Cryptographic inventory<small>CycloneDX 1.6 CBOM</small></span><span class="fmt">CBOM</span></a></li>
+          </ul>
+        </div>
+        {% if fragment %}
+        {{ fragment }}
+        {% else %}
+        <p class="report-missing">The detailed report cannot be shown right now. Please use the HTML download.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

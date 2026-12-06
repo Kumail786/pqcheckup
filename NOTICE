@@ -6,3 +6,13 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 No third-party rule sets are bundled. Detection rules, knowledge files and
 remediation guidance were written for this project from public documentation;
 sources are cited inside each knowledge entry.
+
+Bundled fonts (web interface only, pqcheckup/web/static/fonts/), each licensed under
+the SIL Open Font License, Version 1.1 (licence text next to the font files):
+- Instrument Sans: Copyright 2022 The Instrument Sans Project Authors
+  (https://github.com/Instrument/instrument-sans). File: OFL-InstrumentSans.txt
+- Instrument Serif: Copyright 2022 The Instrument Serif Project Authors
+  (https://github.com/Instrument/instrument-serif). File: OFL-InstrumentSerif.txt
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono). File: OFL-JetBrainsMono.txt
+The WOFF2 files are the unmodified latin subsets served by Google Fonts.

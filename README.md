@@ -3,9 +3,8 @@
 Post-quantum readiness checks for websites, SSH servers, certificates and code, in one
 plain-language report.
 
-> Status: **v0.1.0, in development.** Phase 0 (contracts, stubs, golden data) is done; the
-> scanners, risk engine, reports and web app are being built. See `PLAN.md` (product) and
-> `IMPLEMENTATION_PLAN.md` (engineering).
+> Status: **v0.1.0.** The hosted checker is live at https://pqcheckup.com. The package is not on
+> PyPI yet: install it from GitHub as shown below.
 
 ## What it is
 Post-Quantum Checkup tells a non-expert whether their systems are ready for post-quantum cryptography and
@@ -20,16 +19,20 @@ exactly what to change:
   apply (NIST IR 8547, PCI DSS 12.3.3, SAMA and others), plus HTML, JSON, CycloneDX 1.6 CBOM,
   SARIF 2.1.0 and Markdown.
 
-The engine is open source (Apache-2.0). It runs locally as a CLI and GitHub Action, and powers
-the hosted web app.
+The engine is open source (Apache-2.0). It runs locally as a CLI and GitHub Action (`docs/github-action.md`),
+and powers the hosted web app.
 
 ## Quickstart (CLI)
+Needs Python 3.11 or newer. [pipx](https://pipx.pypa.io/) keeps the tool in its own environment:
 ```sh
-uv venv --python 3.14 .venv && source .venv/bin/activate
-uv pip install -e ".[web,dev]"
+pipx install git+https://github.com/Kumail786/pqcheckup
 pqcheckup scan example.com --ssh --format html,json,cbom,md --out ./pqcheckup-out
 pqcheckup code ./my-repo --format sarif,md --fail-on high
 ```
+Only scan hosts you own or are authorized to test. The HTML report prints cleanly to PDF from a
+browser. To also run the web app locally, install the `web` extra:
+`pipx install --force 'pqcheckup[web] @ git+https://github.com/Kumail786/pqcheckup'`.
+
 Exit codes: 0 OK · 1 a finding at or above `--fail-on` · 2 usage error · 3 nothing scanned ·
 4 internal error. Details: `docs/cli.md`.
 

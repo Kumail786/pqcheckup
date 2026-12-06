@@ -4,6 +4,8 @@ Run Post-Quantum Checkup on every push or pull request. The action scans your re
 
 ## Quick start
 
+There is no release tag yet: use `@main`, or pin a commit SHA for repeatable builds.
+
 ```yaml
 name: Post-Quantum Checkup
 on: [push, pull_request]
@@ -15,11 +17,11 @@ jobs:
   pqcheckup:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: pqcheckup
-        uses: pqcheckup/pqcheckup@v1   # or pin a commit SHA
+        uses: Kumail786/pqcheckup@main   # or pin a commit SHA
         with:
           path: .
           fail-on: high
@@ -37,18 +39,18 @@ jobs:
       contents: read
       security-events: write   # needed to upload SARIF
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: pqcheckup
-        uses: pqcheckup/pqcheckup@v1
+        uses: Kumail786/pqcheckup@main
         with:
           path: .
           fail-on: none          # let code scanning show the alerts instead of failing
           exclude: |
             tests/**
             vendor/**
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always() && steps.pqcheckup.outputs.sarif != ''
         with:
           sarif_file: ${{ steps.pqcheckup.outputs.sarif }}
@@ -60,7 +62,7 @@ Findings then appear under **Security → Code scanning**, and on pull requests 
 ## Check domains too
 
 ```yaml
-      - uses: pqcheckup/pqcheckup@v1
+      - uses: Kumail786/pqcheckup@main
         with:
           path: .
           domains: example.com api.example.com:8443
@@ -106,7 +108,7 @@ The step exits with Post-Quantum Checkup's own code:
 ## Keep artifacts
 
 ```yaml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pqcheckup

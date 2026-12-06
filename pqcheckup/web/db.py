@@ -2,10 +2,15 @@
 
 * WAL journal, ``busy_timeout=5000`` and one short-lived connection per operation, so worker
   threads and request handlers never share a connection.
+* ``secure_delete`` is on, so deleted rows and overwritten values are zeroed in the file, and
+  :meth:`Database.checkpoint` truncates the WAL after a retention pass, so old page images do
+  not linger there either.
 * Migrations are ``CREATE TABLE IF NOT EXISTS`` statements tracked in ``schema_version``.
 * Text timestamps are ISO-8601 UTC strings ending in ``Z`` (they sort lexicographically);
   ``rate_events.ts`` is a Unix time in seconds.
-* Raw client IPs and lead data are never logged from here. ``requester_hash`` holds a keyed HMAC.
+* Raw client IPs and lead data are never logged from here. ``requester_hash`` holds a keyed HMAC
+  of the requester's IP; the retention pass blanks it (``''``) once a row is 24 hours old.
+* ``events`` are anonymous counters: ``ref`` (a result id) is set to NULL after 24 hours.
 """
 
 from __future__ import annotations
@@ -155,6 +160,7 @@ class Database:
         try:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA busy_timeout=5000")
+            conn.execute("PRAGMA secure_delete=ON")
             yield conn
         finally:
             conn.close()
@@ -193,6 +199,18 @@ class Database:
                 )
                 current = version
         return current
+
+    def checkpoint(self) -> bool:
+        """Copy the WAL into the main file and truncate it (old page images go with it).
+
+        Returns False when another connection kept it from finishing; the next pass retries.
+        """
+        try:
+            with self.connect() as conn:
+                row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        except sqlite3.Error:
+            return False
+        return row is not None and int(row[0]) == 0
 
     def ping(self) -> bool:
         try:
@@ -314,6 +332,48 @@ class Database:
             )
             return cur.rowcount
 
+    def clear_requester_hashes_before(self, cutoff: str) -> int:
+        """Blank the IP hash on every row created before ``cutoff`` (any kind, any state)."""
+        with self.connect() as conn:
+            return conn.execute(
+                "UPDATE scans SET requester_hash = ''"
+                " WHERE requester_hash != '' AND created_at < ?",
+                (cutoff,),
+            ).rowcount
+
+    def scan_copies(self, row: ScanRow) -> list[str]:
+        """Ids of the rows holding the same handshakes as ``row`` (re-filters and cache reuses
+        copy ``raw_json``), ``row`` itself included. Code rows have no copies."""
+        if row.kind != "endpoint" or row.raw_json is None:
+            return [row.id]
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT id FROM scans WHERE kind = 'endpoint' AND target = ? AND ssh = ?"
+                " AND raw_json = ? ORDER BY created_at, id",
+                (row.target, int(row.ssh), row.raw_json),
+            ).fetchall()
+        ids = [str(r[0]) for r in rows]
+        return ids if row.id in ids else [row.id, *ids]
+
+    def delete_scans(self, scan_ids: Sequence[str]) -> tuple[int, int]:
+        """Delete these rows and unlink their events (``ref`` -> NULL; the counts stay).
+
+        Returns ``(rows deleted, events unlinked)``.
+        """
+        if not scan_ids:
+            return 0, 0
+        marks = ", ".join("?" for _ in scan_ids)
+        with self.transaction() as conn:
+            deleted = conn.execute(
+                f"DELETE FROM scans WHERE id IN ({marks})",  # noqa: S608 - placeholders only
+                tuple(scan_ids),
+            ).rowcount
+            unlinked = conn.execute(
+                f"UPDATE events SET ref = NULL WHERE ref IN ({marks})",  # noqa: S608 - placeholders only
+                tuple(scan_ids),
+            ).rowcount
+        return deleted, unlinked
+
     def delete_scans_for_domain(self, domain: str) -> int:
         """Delete endpoint results for ``domain`` and every subdomain (target is ``host:port``)."""
         esc = _like_escape(domain)
@@ -369,6 +429,12 @@ class Database:
             )
             return int(cur.lastrowid or 0)
 
+    @staticmethod
+    def _lead(row: sqlite3.Row) -> LeadRow:
+        data = {k: ("" if row[k] is None else row[k]) for k in row.keys()}  # noqa: SIM118
+        data["consent"] = bool(data["consent"])
+        return LeadRow(**data)
+
     def list_leads(self, limit: int | None = None) -> list[LeadRow]:
         sql = "SELECT * FROM leads ORDER BY id DESC"
         args: tuple[Any, ...] = ()
@@ -377,12 +443,27 @@ class Database:
             args = (limit,)
         with self.connect() as conn:
             rows = conn.execute(sql, args).fetchall()
-        out = []
-        for row in rows:
-            data = {k: ("" if row[k] is None else row[k]) for k in row.keys()}  # noqa: SIM118
-            data["consent"] = bool(data["consent"])
-            out.append(LeadRow(**data))
-        return out
+        return [self._lead(row) for row in rows]
+
+    def get_lead(self, lead_id: int) -> LeadRow | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        return self._lead(row) if row else None
+
+    def delete_lead(self, lead: LeadRow) -> tuple[int, int]:
+        """Delete ``lead`` and unlink its ``lead_submitted`` event(s) from its result.
+
+        Returns ``(leads deleted, events unlinked)``; the event counts stay.
+        """
+        with self.transaction() as conn:
+            deleted = conn.execute("DELETE FROM leads WHERE id = ?", (lead.id,)).rowcount
+            unlinked = 0
+            if lead.scan_id:
+                unlinked = conn.execute(
+                    "UPDATE events SET ref = NULL WHERE type = 'lead_submitted' AND ref = ?",
+                    (lead.scan_id,),
+                ).rowcount
+        return deleted, unlinked
 
     # ------------------------------------------------------------------ blocklist
     def blocklist_add(self, domain: str, *, added_at: str, expires_at: str, method: str) -> None:
@@ -449,11 +530,19 @@ class Database:
             ).rowcount
 
     # ------------------------------------------------------------------ events
-    def add_event(self, event_type: str, ref: str, ts: str) -> None:
+    def add_event(self, event_type: str, ref: str | None, ts: str) -> None:
         with self.connect() as conn:
             conn.execute(
                 "INSERT INTO events(type, ref, ts) VALUES (?, ?, ?)", (event_type, ref, ts)
             )
+
+    def clear_event_refs_before(self, cutoff: str) -> int:
+        """Unlink events older than ``cutoff`` from their result (``ref`` -> NULL). The rows, and
+        so the counts, stay."""
+        with self.connect() as conn:
+            return conn.execute(
+                "UPDATE events SET ref = NULL WHERE ref IS NOT NULL AND ts < ?", (cutoff,)
+            ).rowcount
 
     def event_counts(self, since: str | None = None) -> dict[str, int]:
         sql = "SELECT type, COUNT(*) AS n FROM events"

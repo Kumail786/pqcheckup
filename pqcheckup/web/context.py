@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Any
 
 import jinja2
+from markupsafe import Markup, escape
 from starlette.requests import Request
 from starlette.responses import HTMLResponse
 
 from pqcheckup.constants import VERSION
 from pqcheckup.web.config import Settings
 from pqcheckup.web.db import Database, ScanRow, iso_at
+from pqcheckup.web.home import code_languages
 from pqcheckup.web.jobs import JobManager
 from pqcheckup.web.security import (
     WebError,
@@ -30,10 +32,18 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 SCAN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
 
 GRADE_CLASSES = {"A": "a", "B": "b", "C": "c", "D": "d", "F": "f", "?": "unknown"}
+REPO_URL = "https://github.com/Kumail786/pqcheckup"
+_TICKS = re.compile(r"`([^`]+)`")
 
 
 def _grade_class(grade: object) -> str:
     return "grade-" + GRADE_CLASSES.get(str(grade or "?"), "unknown")
+
+
+def _ticks(text: object) -> Markup:
+    """Escape ``text``, then show `backticked` parts as ``<code>`` (as the report does)."""
+    escaped = str(escape("" if text is None else str(text)))
+    return Markup(_TICKS.sub(r"<code>\1</code>", escaped))  # noqa: S704 - escaped above
 
 
 def build_env(settings: Settings) -> jinja2.Environment:
@@ -54,8 +64,11 @@ def build_env(settings: Settings) -> jinja2.Environment:
         "max_upload_mb": settings.max_upload_mb,
         "code_retention_hours": settings.code_retention_hours,
         "result_retention_days": settings.result_retention_days,
+        "repo_url": REPO_URL,
+        "code_languages": code_languages(),
     }
     env.filters["grade_class"] = _grade_class
+    env.filters["ticks"] = _ticks
     return env
 
 

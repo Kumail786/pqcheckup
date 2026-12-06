@@ -38,7 +38,8 @@ def assert_security_headers(response, *, csp: str = CSP) -> None:  # type: ignor
 def test_csp_is_exactly_the_plan() -> None:
     assert CSP == (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+        "base-uri 'none'"
     )
 
 
@@ -106,7 +107,7 @@ def test_result_pages_are_noindex(web: Web) -> None:
     scan_id = web.scan_id()
     for path in (f"/r/{scan_id}", f"/api/r/{scan_id}/status"):
         response = web.client.get(path)
-        assert response.headers["x-robots-tag"] == "noindex"
+        assert response.headers["x-robots-tag"] == "noindex, nofollow"
         assert response.headers["cache-control"] == "no-store"
     assert (
         '<meta name="robots" content="noindex, nofollow">' in web.client.get(f"/r/{scan_id}").text

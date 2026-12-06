@@ -25,9 +25,22 @@ from pqcheckup.web.content import (
     situations_from_frameworks,
 )
 from pqcheckup.web.context import AppContext, get_ctx
-from pqcheckup.web.db import ScanRow
-from pqcheckup.web.jobs import MSG_BLOCKED, MSG_BUSY, MSG_UNRESOLVED, Busy
-from pqcheckup.web.security import CSRF_FIELD, WebError, retry_after_header, verify_csrf
+from pqcheckup.web.db import ScanRow, parse_iso
+from pqcheckup.web.jobs import (
+    IP_HASH_RETENTION_S,
+    MSG_BLOCKED,
+    MSG_BUSY,
+    MSG_UNRESOLVED,
+    Busy,
+)
+from pqcheckup.web.routes_pages import landing_context
+from pqcheckup.web.security import (
+    CSRF_FIELD,
+    ROBOTS_NOINDEX,
+    WebError,
+    retry_after_header,
+    verify_csrf,
+)
 from pqcheckup.web.validation import (
     TargetBlocked,
     TargetRejected,
@@ -40,7 +53,7 @@ __all__ = ["router"]
 
 router = APIRouter()
 
-RESULT_HEADERS = {"cache-control": "no-store", "x-robots-tag": "noindex"}
+RESULT_HEADERS = {"cache-control": "no-store", "x-robots-tag": ROBOTS_NOINDEX}
 MSG_OPTED_OUT = (
     "The owner of this domain asked us not to scan it, so we cannot check it. "
     "If you own it, see the opt-out page for how to remove the block."
@@ -103,13 +116,7 @@ def _form_error(
     return ctx.page(
         request,
         "index.html",
-        {
-            "situations": SITUATIONS,
-            "shelf_life": SHELF_LIFE,
-            "form": form.as_template(),
-            "error": message,
-            "allow_private": ctx.settings.allow_private_targets,
-        },
+        landing_context(ctx, form.as_template(), message),
         status=status,
     )
 
@@ -190,9 +197,21 @@ def _spec_of(row: ScanRow) -> TargetSpec:
     return TargetSpec(host=host, port=int(port) if port.isdigit() else 443)
 
 
+def _is_creator(ctx: AppContext, request: Request, row: ScanRow) -> bool:
+    """Whether the viewer asked for this result. Only answerable while the row still has its IP
+    hash, which is kept for 24 hours; after that every view counts as someone else's."""
+    if not row.requester_hash:
+        return False
+    try:
+        if parse_iso(row.created_at) < ctx.now() - IP_HASH_RETENTION_S:
+            return False
+    except ValueError:
+        return False
+    return ctx.requester_hash(request) == row.requester_hash
+
+
 def _record_view(ctx: AppContext, request: Request, row: ScanRow) -> None:
-    viewer = ctx.requester_hash(request)
-    kind = "result_view_creator" if viewer == row.requester_hash else "result_view_other"
+    kind = "result_view_creator" if _is_creator(ctx, request, row) else "result_view_other"
     ctx.db.add_event(kind, row.id, ctx.iso_now())
 
 
@@ -239,7 +258,7 @@ def _download(request: Request, scan_id: str, kind: str, fmt: str) -> Response:
     report = ctx.jobs.load_report(row) if row.state == "done" else None
     if report is None:
         raise WebError(404, "This report is not ready yet.", title="Not ready")
-    text = report_mod.render(report, fmt)
+    text = report_mod.render(report, fmt, audience="web")
     ctx.db.add_event(f"download_{fmt}", row.id, ctx.iso_now())
     return download_response(report, fmt, text)
 

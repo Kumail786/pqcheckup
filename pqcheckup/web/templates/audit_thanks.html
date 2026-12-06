@@ -1,13 +1,39 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Thank you · Post-Quantum Checkup{% endblock %}
 {% block content %}
-<section class="card thanks">
-  <h1>Thank you</h1>
-  <p>We have your request and will reply by email.</p>
-  {% if site.audit_checkout_url %}
-  <p>Ready to book now? You can pay for the audit securely through our payment provider. We start within 2 business days of payment.</p>
-  <p><a class="btn btn-primary" href="{{ site.audit_checkout_url }}" rel="noopener noreferrer">Book and pay for the audit</a></p>
-  {% endif %}
-  <p>Meanwhile, you can <a href="/">check another website</a> or read <a href="/about">how the grade works</a>.</p>
+<section class="band page-head" aria-labelledby="thanks-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Full audit</span><span>Request received</span></p>
+    <h1 class="display" id="thanks-title">Thank you</h1>
+    <p class="lede">We have your request and will reply by email.</p>
+  </div>
+</section>
+
+<section class="band band-2" aria-label="Next steps">
+  <div class="frame">
+    <div class="two-col two-col-rev">
+      <div class="aside-col">
+        <span class="section-label">What happens</span>
+        <ol class="steps">
+          <li class="is-done"><div><b>You sent the form</b><span>We have your request.</span></div></li>
+          <li class="is-current"><div><b>We reply by email</b><span>Watch your inbox for our answer.</span></div></li>
+          <li><div><b>We check hosts and code</b><span>Up to 10 of your hosts and one code repository.</span></div></li>
+          <li><div><b>You get the evidence</b><span>A written report, a cryptographic inventory (CBOM) and a call with your team.</span></div></li>
+        </ol>
+      </div>
+      <div class="form-panel done-panel">
+        {% if site.audit_checkout_url %}
+        <h2>Ready to book now?</h2>
+        <p>You can pay for the audit securely through our payment provider. We start within 2 business days of payment.</p>
+        <p><a class="btn btn-primary" href="{{ site.audit_checkout_url }}" rel="noopener noreferrer">Book and pay for the audit</a></p>
+        <hr>
+        {% else %}
+        <h2>While you wait</h2>
+        {% endif %}
+        <p>Meanwhile, you can <a href="/">check another website</a> or read <a href="/about">how the grade works</a>.</p>
+      </div>
+    </div>
+  </div>
 </section>
 {% endblock %}

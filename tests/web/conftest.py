@@ -48,6 +48,7 @@ from pqcheckup.models import (
     TargetSpec,
     ToolInfo,
     TopAction,
+    utc_timestamp,
 )
 from pqcheckup.web.app import create_app
 from pqcheckup.web.config import Settings
@@ -160,7 +161,10 @@ class FakeScanner:
             raise self.endpoint_error
         golden = load_golden(self.endpoint_golden)
         assert isinstance(golden, EndpointResult)
-        return dataclasses.replace(golden, host=spec.host, port=spec.port)
+        # Like the real scanner: the handshakes are stamped with the time they ran.
+        return dataclasses.replace(
+            golden, host=spec.host, port=spec.port, scanned_at=utc_timestamp()
+        )
 
     def scan_code(
         self, source: CodeSource, options: ScanOptions, progress: ProgressFn | None
@@ -191,7 +195,7 @@ class FakeScanner:
 
 
 # --------------------------------------------------------------------------- stand-ins
-def fake_render_html(report: Report, *, standalone: bool = True) -> str:
+def fake_render_html(report: Report, *, standalone: bool = True, audience: str = "cli") -> str:
     items = "".join(
         f"<li>{html.escape(f.rule_id)} {html.escape(f.location.path if f.location else '')}</li>"
         for f in report.findings
@@ -206,7 +210,7 @@ def fake_render_html(report: Report, *, standalone: bool = True) -> str:
     return body
 
 
-def fake_render(report: Report, fmt: str) -> str:
+def fake_render(report: Report, fmt: str, *, audience: str = "cli") -> str:
     if fmt == "html":
         return fake_render_html(report, standalone=True)
     if fmt == "json":

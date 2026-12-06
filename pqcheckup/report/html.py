@@ -4,6 +4,10 @@ Standard library only. Every dynamic value goes through :func:`html.escape`. The
 ``<script>``, no ``style=`` attributes, no event handlers and no external resources; links are
 plain ``<a href>`` with ``rel="noopener noreferrer"``. ``standalone=True`` embeds
 ``assets/report.css`` in one ``<style>``; the fragment has no ``<style>``.
+
+``audience`` is ``"cli"`` (default: command line, Action, API) or ``"web"`` (the hosted service).
+Only a few hints differ: the CLI wording names flags (``--ssh``), the web wording names the form
+options.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from pqcheckup.models import (
     RemediationView,
     Report,
 )
-from pqcheckup.report import copy
+from pqcheckup.report import AUDIENCES, copy, scanned_at
 
 __all__ = ["SECTION_IDS", "render_html", "report_css"]
 
@@ -190,7 +194,7 @@ def _header(report: Report) -> str:
         '<header class="report-header">'
         '<p class="brand">Post-Quantum Checkup</p>'
         "<h1>Post-quantum readiness report</h1>"
-        f'<p class="meta">Scanned {e(fmt_timestamp(report.generated_at))}. '
+        f'<p class="meta">Scanned {e(fmt_timestamp(scanned_at(report)))}. '
         f"Scan ID <code>{e(report.scan_id)}</code>.</p>"
         f'<div class="overall">{badge(s.overall_grade.value, big=True)}'
         f"<p>{e(s.headline)}</p></div>"
@@ -291,7 +295,7 @@ def _actions(report: Report) -> str:
 def _deadlines(report: Report) -> str:
     frameworks = report.options.frameworks
     scope = (
-        "Showing every framework we track."
+        "Showing deadlines from every framework we track that relate to this result."
         if "all" in frameworks
         else f"Showing: {', '.join(frameworks)}."
     )
@@ -450,9 +454,11 @@ def _endpoint(report: Report, ep: EndpointResult) -> str:
                     f'<span class="{"bad" if days < 15 else "num"}">{e(days)}</span>',
                 ]
             )
-        trust = {True: "Trusted by browsers.", False: "Not trusted by browsers.", None: ""}[
-            cert.trusted
-        ]
+        trust = {
+            True: "Trusted by the standard public CA list.",
+            False: "Not trusted by the standard public CA list.",
+            None: "",
+        }[cert.trusted]
         parts.append(
             "<h4>Certificate chain</h4>"
             + table(
@@ -525,7 +531,15 @@ def _endpoints(report: Report) -> str:
 
 
 # --------------------------------------------------------------------------- 6. ssh
-def _ssh(report: Report) -> str:
+def _ssh_not_scanned(report: Report, audience: str) -> str:
+    if audience == "web":
+        if not report.endpoints:  # a code upload: there is no SSH option to point to
+            return "<p>SSH was not scanned.</p>"
+        return "<p>SSH was not scanned. Tick “Also check the SSH server” to include it.</p>"
+    return "<p>SSH was not scanned. Use <code>--ssh</code> to include it.</p>"
+
+
+def _ssh(report: Report, audience: str = "cli") -> str:
     blocks: list[str] = []
     for ep in report.endpoints:
         ssh = ep.ssh
@@ -578,7 +592,7 @@ def _ssh(report: Report) -> str:
             + (table(["Severity", "Finding", "Details"], rows) if rows else "")
             + "</div>"
         )
-    body = "".join(blocks) or ("<p>SSH was not scanned. Use <code>--ssh</code> to include it.</p>")
+    body = "".join(blocks) or _ssh_not_scanned(report, audience)
     return f'<section id="ssh"><h2>Your SSH server</h2>{body}</section>'
 
 
@@ -704,9 +718,10 @@ def _inventory(report: Report) -> str:
             "<h3>Key-exchange groups</h3>" + table(["Target", "Supported", "Preferred"], groups)
         )
     if suites:
+        # Only the suite our certificate handshake agreed on, not every suite the server accepts.
         parts.append(
-            "<h3>Cipher suites</h3>"
-            + table(["Target", "Protocol", "Negotiated cipher suite"], suites)
+            "<h3>Negotiated cipher suite</h3>"
+            + table(["Target", "Protocol", "Cipher suite"], suites)
         )
     if certs:
         parts.append(
@@ -774,7 +789,25 @@ def _grading(report: Report) -> str:
 
 
 # --------------------------------------------------------------------------- 10-11
-def _methodology(report: Report) -> str:
+def _mosca_hint(report: Report, audience: str) -> str:
+    if audience == "web":
+        if not report.endpoints:  # code uploads have no shelf-life option
+            return (
+                "Code uploads do not ask how long your data must stay secret, so no finding is "
+                "marked Urgent."
+            )
+        return (
+            "Tell us how long your data must stay secret (the “How long must data sent to this "
+            "site stay secret?” option) to flag urgent key-exchange findings. This uses Mosca's "
+            "inequality."
+        )
+    return (
+        "Tell us how long your data must stay secret (--shelf-life) to flag urgent "
+        "key-exchange findings. This uses Mosca's inequality."
+    )
+
+
+def _methodology(report: Report, audience: str = "cli") -> str:
     m = report.methodology
     probes = m.get("probes")
     limits = m.get("limitations")
@@ -791,10 +824,7 @@ def _methodology(report: Report) -> str:
             "Key-exchange findings where that is not enough are marked Urgent."
         )
     else:
-        mosca_text = (
-            "Tell us how long your data must stay secret (--shelf-life) to flag urgent "
-            "key-exchange findings. This uses Mosca's inequality."
-        )
+        mosca_text = _mosca_hint(report, audience)
     reviewed = copy.fmt_date(report.tool.knowledge_reviewed)
     return (
         '<section id="methodology"><h2>Methodology and limits</h2>'
@@ -826,7 +856,9 @@ def _footer(report: Report) -> str:
 
 
 # --------------------------------------------------------------------------- entry point
-def render_body(report: Report) -> str:
+def render_body(report: Report, audience: str = "cli") -> str:
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}; choose from {', '.join(AUDIENCES)}")
     return (
         '<div class="pqck-report">'
         + _header(report)
@@ -834,11 +866,11 @@ def render_body(report: Report) -> str:
         + _actions(report)
         + _deadlines(report)
         + _endpoints(report)
-        + _ssh(report)
+        + _ssh(report, audience)
         + _code(report)
         + _inventory(report)
         + _grading(report)
-        + _methodology(report)
+        + _methodology(report, audience)
         + _glossary()
         + _footer(report)
         + "</div>"
@@ -853,9 +885,12 @@ def _title(report: Report) -> str:
     return f"Post-Quantum Checkup report: {shown}" if shown else "Post-Quantum Checkup report"
 
 
-def render_html(report: Report, *, standalone: bool = True) -> str:
-    """Full document with embedded CSS, or (``standalone=False``) a body fragment, no <style>."""
-    body = render_body(report)
+def render_html(report: Report, *, standalone: bool = True, audience: str = "cli") -> str:
+    """Full document with embedded CSS, or (``standalone=False``) a body fragment, no <style>.
+
+    ``audience``: ``"cli"`` names command-line flags, ``"web"`` names the website's options.
+    """
+    body = render_body(report, audience)
     if not standalone:
         return body
     return (

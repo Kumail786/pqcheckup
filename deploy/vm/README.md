@@ -1,10 +1,29 @@
 # Running Post-Quantum Checkup on your own server
 
 One small Linux server runs two containers: the Post-Quantum Checkup app and Caddy, which serves the site over
-HTTPS (and HTTP/3) and renews certificates by itself. Tested with Ubuntu 24.04 on Oracle Cloud's
-Always Free tier; any Ubuntu 24.04 server with a public IP works the same way.
+HTTPS (and HTTP/3) and renews certificates by itself. pqcheckup.com runs on a Google Cloud `e2-micro`
+(free tier, 1 GB memory). Any Ubuntu 24.04 server with a public IP works the same way.
 
-## 1. Create the server (Oracle Cloud, free)
+## 1. Create the server
+
+### Google Cloud (free tier, what pqcheckup.com uses)
+
+```sh
+gcloud compute firewall-rules create pqcheckup-web --network=default --direction=INGRESS \
+  --action=ALLOW --rules=tcp:80,tcp:443,udp:443 --source-ranges=0.0.0.0/0 --target-tags=pqcheckup-web
+printf 'ubuntu:%s\n' "$(cat ~/.ssh/pqcheckup_server.pub)" > /tmp/ssh-keys.txt
+gcloud compute instances create pqcheckup-1 --zone=us-east1-b --machine-type=e2-micro \
+  --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
+  --boot-disk-size=30GB --boot-disk-type=pd-standard --network-tier=STANDARD \
+  --tags=pqcheckup-web --metadata=enable-oslogin=FALSE \
+  --metadata-from-file=ssh-keys=/tmp/ssh-keys.txt --shielded-secure-boot
+```
+
+The free tier covers one `e2-micro` in `us-west1`, `us-central1` or `us-east1` with a 30 GB standard
+disk. The external IP is ephemeral: it survives reboots but changes if the VM is stopped and started,
+so update the DNS `A` record and `PQCHECKUP_SCANNER_IPS` if that happens. Set a small budget alert.
+
+### Oracle Cloud (Always Free)
 
 1. Sign up at oracle.com/cloud/free. Pick a home region near your users; it cannot be changed later.
 2. Compute → Instances → Create instance:

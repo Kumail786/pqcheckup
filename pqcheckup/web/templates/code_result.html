@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Code check result · Post-Quantum Checkup{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block head %}
@@ -6,68 +7,136 @@
 {% if state == "done" %}<link rel="stylesheet" href="/static/report.css">{% endif %}
 {% endblock %}
 {% block content %}
-<p class="notice" role="note">Private result. Only people with this link can see it, and it is deleted {{ site.code_retention_hours }} hours after the check. {% if state in ("done", "error") %}Your upload has already been deleted.{% else %}Your upload is deleted as soon as the check ends.{% endif %}</p>
+{% set private_note %}Private result. Only people with this link can see it, and it is deleted {{ site.code_retention_hours }} hours after the check. {% if state in ("done", "error") %}Your upload has already been deleted.{% else %}Your upload is deleted as soon as the check ends.{% endif %}{% endset %}
 {% if state in ("queued", "running") %}
-<section class="card pending" data-status-url="/api/c/{{ row.id }}/status">
-  <div class="spinner" aria-hidden="true"></div>
-  <h1>Checking {{ row.target }}…</h1>
-  <p id="progress-text" class="progress" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Reading your files…") }}</p>
-  <p class="muted">Large projects can take up to two minutes. The page updates by itself. <a href="/c/{{ row.id }}">Refresh</a></p>
+{# ------------------------------------------------------------------ pending #}
+{% set msg = (row.progress or "")|lower %}
+{% if msg.startswith("code: ") %}{% set msg = msg[6:].lstrip("0123456789 ") %}{% endif %}
+{% set stages = [("scanning", "Open the zip"), ("files seen", "Read files and manifests"), ("done", "Grade and report")] %}
+{% set ns = namespace(current=-1) %}
+{% for key, _ in stages %}{% if msg.startswith(key) %}{% set ns.current = loop.index0 %}{% endif %}{% endfor %}
+<section class="band pending">
+  <div class="frame">
+    <p class="notice pending-notice" role="note">{{ ui.icon("info") }}<span>{{ private_note }}</span></p>
+    <div class="pending-panel" data-status-url="/api/c/{{ row.id }}/status">
+      <div class="pending-head">
+        <div class="spinner" aria-hidden="true"></div>
+        <h1>Checking <span>{{ row.target }}</span>…</h1>
+      </div>
+      <ol class="stages" aria-label="Steps of the check" data-sequential>
+        {% for key, label in stages %}
+        {% set cls = "is-active" if loop.index0 == ns.current else ("is-done" if loop.index0 < ns.current else "") %}
+        <li data-stage="{{ key }}"{% if cls %} class="{{ cls }}"{% endif %}><span>{{ label }}</span><span class="state">{% if loop.index0 == ns.current %}now{% elif loop.index0 < ns.current %}done{% endif %}</span></li>
+        {% endfor %}
+      </ol>
+      <p id="progress-text" class="progress-line" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Reading your files…") }}</p>
+      <div class="pending-foot">
+        <p>Large projects can take up to two minutes. The page updates by itself. <a href="/c/{{ row.id }}">Refresh</a></p>
+      </div>
+    </div>
+  </div>
 </section>
 {% elif state == "error" %}
-<section class="card">
-  <h1>We could not finish this check</h1>
-  <p>{{ row.error or "Something went wrong." }}</p>
-  <p><a class="btn btn-primary" href="/code">Upload another zip</a></p>
+{# ------------------------------------------------------------------ error #}
+<section class="band">
+  <div class="frame">
+    <p class="notice" role="note">{{ ui.icon("info") }}<span>{{ private_note }}</span></p>
+    <div class="state-panel">
+      <span class="section-label">Check stopped · {{ row.target }}</span>
+      <h1>We could not finish this check</h1>
+      <p class="error-detail">{{ row.error or "Something went wrong." }}</p>
+      <p><a class="btn btn-primary" href="/code">Upload another zip {{ ui.icon("arrow") }}</a></p>
+    </div>
+  </div>
 </section>
 {% else %}
-<section class="card result-hero">
-  <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="Code grade {{ view.grade }}">{{ view.grade }}</div>
-  <div class="result-summary">
-    <p class="eyebrow">Code grade · {{ row.target }}</p>
-    <h1 class="verdict">{{ view.headline }}</h1>
-    {% if view.reasons %}
-    <ul class="reasons">
-      {% for reason in view.reasons %}<li>{{ reason }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <p class="muted small">Checked {{ view.scanned_at }}.{% if stats %} {{ stats.files_scanned }} of {{ stats.files_seen }} files read{% if stats.truncated %}; the check hit its time limit, so some files were skipped{% endif %}.{% endif %} No findings is not proof of absence.</p>
+{# ------------------------------------------------------------------ done: grade header #}
+<section class="band result-head" aria-labelledby="verdict">
+  <div class="frame">
+    <p class="notice" role="note">{{ ui.icon("info") }}<span>{{ private_note }}</span></p>
+    <div class="result-top">
+      <span class="label">Code check · Result</span>
+      <a class="btn btn-small" href="/code">Check another zip {{ ui.icon("arrow") }}</a>
+    </div>
+    <div class="result-grade">
+      <div class="seal">
+        <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="Code grade {{ view.grade }}">{{ view.grade }}</div>
+        <span class="label">Code grade</span>
+      </div>
+      <div>
+        <p class="host"><span class="label">Upload</span><span>{{ row.target }}</span></p>
+        <h1 class="verdict" id="verdict">{{ view.headline }}</h1>
+        <div class="scale-wrap">{{ ui.scale(view.grade) }}</div>
+        {% if view.checks %}
+        <ul class="checks" aria-label="Why this grade">
+          {% for c in view.checks %}{{ ui.check_row(c) }}{% endfor %}
+        </ul>
+        {% endif %}
+        <p class="meta-line">
+          <span>Checked {{ view.scanned_at }}</span>
+          {% if stats %}<span>{{ stats.files_scanned }} of {{ stats.files_seen }} files read{% if stats.truncated %}; the check hit its time limit, so some files were skipped{% endif %}</span>{% endif %}
+          <span>No findings is not proof of absence</span>
+        </p>
+      </div>
+    </div>
   </div>
 </section>
 
-<aside class="card cta">
-  <p><strong>Want help with the fixes?</strong> A full audit covers your code and up to 10 hosts, with a call to walk your team through the changes.</p>
-  <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit</a>
-</aside>
+{# ------------------------------------------------------------------ done: body #}
+<section class="band result-body">
+  <div class="frame">
+    <div class="result-grid">
+      <div class="result-main">
+        {% if view.top_fix %}
+        <article class="fix-card sev-{{ view.top_fix.severity }}" aria-labelledby="fix-first">
+          <div class="fix-meta">
+            <h2 class="label" id="fix-first">Fix this first</h2>
+            <span class="tag sev-tag">{{ view.top_fix.severity }}</span>
+            {% if view.top_fix.effort %}<span class="tag tag-soft">{{ view.top_fix.effort }}</span>{% endif %}
+          </div>
+          <p class="fix-title">{{ view.top_fix.title }}</p>
+          {% if view.top_fix.verification %}<p class="verification{% if not view.top_fix.verified %} unverified{% endif %}">{{ ui.icon("check" if view.top_fix.verified else "warn") }} {{ view.top_fix.verification }}</p>{% endif %}
+          <a class="link-arrow" href="#fix-{{ view.top_fix.id }}">See the steps in the report below {{ ui.icon("arrow") }}</a>
+        </article>
+        {% elif view.grade != "?" %}
+        <article class="fix-card fix-card-none" aria-labelledby="fix-first">
+          <div class="fix-meta"><h2 class="label" id="fix-first">Fix this first</h2></div>
+          <p class="fix-title">No action needed right now.</p>
+          <a class="link-arrow" href="#summary">Read the short version in the report below {{ ui.icon("arrow") }}</a>
+        </article>
+        {% endif %}
+      </div>
 
-{% if view.top_fix %}
-<section class="card top-fix">
-  <h2>Fix this first</h2>
-  <p class="fix-title">{{ view.top_fix.title }}</p>
-  <p class="meta">
-    {% if view.top_fix.effort %}<span class="tag">{{ view.top_fix.effort }}</span>{% endif %}
-    {% if view.top_fix.verification %}<span class="verification">{{ view.top_fix.verification }}</span>{% endif %}
-  </p>
-</section>
-{% endif %}
+      <aside class="rail" aria-label="Full audit">
+        <div class="rail-card rail-cta">
+          <span class="label">Full audit</span>
+          <h2>Want help with the fixes?</h2>
+          <p>A full audit covers your code and up to 10 hosts, with a call to walk your team through the changes.</p>
+          <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit {{ ui.icon("arrow") }}</a>
+        </div>
+      </aside>
 
-<section class="card downloads">
-  <h2>Downloads</h2>
-  <ul class="download-list">
-    <li><a href="/c/{{ row.id }}/report.html">Full report</a> <span class="muted">HTML, prints to PDF</span></li>
-    <li><a href="/c/{{ row.id }}/results.sarif">Code findings</a> <span class="muted">SARIF 2.1.0, for GitHub code scanning</span></li>
-    <li><a href="/c/{{ row.id }}/cbom.json">Cryptographic inventory</a> <span class="muted">CycloneDX 1.6 CBOM</span></li>
-    <li><a href="/c/{{ row.id }}/report.json">Raw data</a> <span class="muted">JSON</span></li>
-  </ul>
-  <p class="cta-inline">Want this in CI on every pull request? Use the Post-Quantum Checkup GitHub Action; your code stays on GitHub's runners.</p>
-</section>
-
-<section class="report-body" aria-label="Full report">
-  {% if fragment %}
-  {{ fragment }}
-  {% else %}
-  <div class="card"><p>The detailed report cannot be shown right now. Please use the HTML download.</p></div>
-  {% endif %}
+      <section class="report-sheet" aria-labelledby="downloads-title">
+        <div class="report-sheet-head">
+          <div class="sheet-title">
+            <h2 class="label" id="downloads-title">Full report and downloads</h2>
+            <p>Want this on every change? Run <code>pqcheckup code .</code> in your own CI. Your code stays on your runners.</p>
+          </div>
+          <ul class="files files-row">
+            <li><a href="/c/{{ row.id }}/report.html">{{ ui.icon("file") }}<span class="name">Full report<small>Prints to PDF</small></span><span class="fmt">HTML</span></a></li>
+            <li><a href="/c/{{ row.id }}/results.sarif">{{ ui.icon("file") }}<span class="name">Code findings<small>For GitHub code scanning</small></span><span class="fmt">SARIF</span></a></li>
+            <li><a href="/c/{{ row.id }}/cbom.json">{{ ui.icon("file") }}<span class="name">Cryptographic inventory<small>CycloneDX 1.6 CBOM</small></span><span class="fmt">CBOM</span></a></li>
+            <li><a href="/c/{{ row.id }}/report.json">{{ ui.icon("file") }}<span class="name">Raw data<small>Every finding</small></span><span class="fmt">JSON</span></a></li>
+          </ul>
+        </div>
+        {% if fragment %}
+        {{ fragment }}
+        {% else %}
+        <p class="report-missing">The detailed report cannot be shown right now. Please use the HTML download.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

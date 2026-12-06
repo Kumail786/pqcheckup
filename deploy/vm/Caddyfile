@@ -1,9 +1,26 @@
 # Caddy gets HTTPS certificates automatically (Let's Encrypt, ZeroSSL as fallback) and serves
-# HTTP/3. No access log is written: the app promises not to log raw IP addresses.
+# HTTP/3. No access log is written, and error logs are filtered: the app promises not to log
+# raw IP addresses.
 # Caddy replaces any X-Forwarded-For a client sends with the real client IP; the app trusts it
 # with PQCHECKUP_TRUST_PROXY=local.
 {
 	email {$PQCHECKUP_ACME_EMAIL}
+	# No access log (no "log" directive in the site block). Caddy still logs errors, for example a
+	# 502 while the app restarts: strip everything that identifies the visitor or the result link.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>uri delete
+				request>tls delete
+			}
+		}
+	}
 }
 
 {$PQCHECKUP_SITE_ADDRESS} {

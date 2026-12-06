@@ -61,14 +61,16 @@ Tests: `.venv/bin/pytest tests/web -m "not integration"` (fakes only) and `.venv
 - **Targets:** input is NFKC-normalized and IDNA-encoded before any check, so full-width forms such as `127.０ｘ１` are caught. IP literals (including `inet_aton` forms such as `127.1` or `0x7f.1`), single labels, reserved TLDs (`localhost`, `internal`, `local`, `test`, `example`, `onion`, `arpa`, `home`, `lan`, `corp`, `invalid`) and ports other than 443/8443 return 400. Names that resolve to any private, loopback, link-local, CGNAT, metadata or other reserved address return 400 before queueing; the engine checks and pins the address again at scan time.
 - **Blocklist:** a verified opt-out blocks the domain and all subdomains for two years and deletes stored results.
 - **Forms:** signed double-submit CSRF cookie (`HttpOnly`, `SameSite=Strict`) plus an Origin check in production.
-- **Headers:** a strict CSP (`default-src 'none'`, scripts and styles only from `/static`), `nosniff`, `Referrer-Policy: same-origin` (no referrer to other sites; `no-referrer` would make browsers send `Origin: null` on our own forms), `DENY` framing, COOP, and HSTS in production. They are set on every response, including errors. Result pages are `noindex` and `no-store`.
+- **Headers:** a strict CSP (`default-src 'none'`; scripts, styles and fonts only from `/static`, so `font-src 'self'`), `nosniff`, `Referrer-Policy: same-origin` (no referrer to other sites; `no-referrer` would make browsers send `Origin: null` on our own forms), `DENY` framing, COOP, and HSTS in production. They are set on every response, including errors. Result pages are `noindex` and `no-store`.
 - **Uploads:** the copy is streamed with a byte counter and checked for zip magic. The whole code scan (`open_zip` with its entry, size and ratio limits, `scan_code` and `build_report`) then runs in a separate `spawn` child process. The server kills the child after 135 s (the 120 s engine budget plus a grace period), or when the app stops. On Linux the child caps its address space (`RLIMIT_AS`, `PQCHECKUP_CODE_MEMORY_MB`), and `RLIMIT_CPU` backs up the wall-clock limit. The child answers in JSON (never pickle), capped at 16 MB, and the server re-parses that JSON before storing it. A slow or hostile zip therefore cannot hold the server's GIL or memory. Each job deletes its temp dir in `finally`, and a failed submission removes it at once. A sweeper removes leftovers older than 10 minutes. Snippets are never stored.
-- **Privacy:** no raw IPs are stored (only HMAC hashes). Lead data is never logged. Control characters are stripped from form fields when they arrive, and again when `pqcheckup-admin` prints them. There are no third-party scripts, fonts or analytics.
+- **Privacy:** no raw IPs are stored (only HMAC hashes). Lead data is never logged. Control characters are stripped from form fields when they arrive, and again when `pqcheckup-admin` prints them. There are no third-party scripts, fonts or analytics: the three typefaces (Instrument Sans, Instrument Serif, JetBrains Mono; SIL Open Font License 1.1) are self-hosted as latin-subset WOFF2 files in `pqcheckup/web/static/fonts/`, next to their `OFL-*.txt` licences.
 
 ## Admin CLI
 
 ```sh
 pqcheckup-admin leads list                       # newest first
+pqcheckup-admin leads delete 12 [--yes]          # one audit request, on request
+pqcheckup-admin results delete <scan-id or link> [--yes]  # one result and its cached copies
 pqcheckup-admin leads export --csv --out leads.csv   # file mode 600, formula-safe cells
 pqcheckup-admin blocklist add example.com        # manual opt-out: also deletes stored results
 pqcheckup-admin blocklist remove example.com
@@ -77,7 +79,7 @@ pqcheckup-admin stats
 pqcheckup-admin purge [--domain example.com]
 ```
 
-`--db` defaults to `$PQCHECKUP_DB_PATH`. On Fly: `fly ssh console -C "pqcheckup-admin stats"`.
+`--db` defaults to `$PQCHECKUP_DB_PATH`. On the server: `docker compose --env-file /srv/pqcheckup/pqcheckup.env -f deploy/vm/compose.yaml exec app pqcheckup-admin stats` (from `/srv/pqcheckup/app`).
 
 ## Container
 

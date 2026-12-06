@@ -48,8 +48,8 @@ dev = [
 
 [project.scripts]
 pqcheckup = "pqcheckup.cli:main"
-pqcheckup-web = "pqcheckup.web.app:run"
-pqcheckup-admin = "pqcheckup.web.admin:main"
+pqcheckup-web = "pqcheckup.web.launch:web"
+pqcheckup-admin = "pqcheckup.web.launch:admin"
 
 [tool.hatch.version]
 path = "pqcheckup/__init__.py"

@@ -21,14 +21,20 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 from pqcheckup.web.context import AppContext, get_ctx
 from pqcheckup.web.jobs import MSG_BUSY, Busy
-from pqcheckup.web.security import CSRF_FIELD, WebError, retry_after_header, verify_csrf
+from pqcheckup.web.security import (
+    CSRF_FIELD,
+    ROBOTS_NOINDEX,
+    WebError,
+    retry_after_header,
+    verify_csrf,
+)
 from pqcheckup.web.views import download_response, report_fragment, result_view
 
 __all__ = ["router", "safe_label"]
 
 router = APIRouter()
 
-RESULT_HEADERS = {"cache-control": "no-store", "x-robots-tag": "noindex"}
+RESULT_HEADERS = {"cache-control": "no-store", "x-robots-tag": ROBOTS_NOINDEX}
 ZIP_MAGIC = b"PK\x03\x04"
 CHUNK = 1024 * 1024
 _LABEL_BAD = re.compile(r"[^A-Za-z0-9._-]+")
@@ -140,7 +146,7 @@ def _download(request: Request, scan_id: str, fmt: str) -> Response:
     report = ctx.jobs.load_report(row) if row.state == "done" else None
     if report is None:
         raise WebError(404, "This report is not ready yet.", title="Not ready")
-    text = report_mod.render(report, fmt)
+    text = report_mod.render(report, fmt, audience="web")
     ctx.db.add_event(f"download_{fmt}", row.id, ctx.iso_now())
     return download_response(report, fmt, text)
 

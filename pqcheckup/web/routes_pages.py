@@ -18,27 +18,33 @@ from pqcheckup.web.content import (
     rubric_table,
     scanning_doc_table,
 )
-from pqcheckup.web.context import get_ctx
+from pqcheckup.web.context import AppContext, get_ctx
+from pqcheckup.web.home import home_context
 
-__all__ = ["router"]
+__all__ = ["landing_context", "router"]
 
 router = APIRouter()
 
 
-def _form_context(request: Request) -> dict[str, object]:
-    ctx = get_ctx(request)
+def landing_context(
+    ctx: AppContext, form: dict[str, object] | None = None, error: str | None = None
+) -> dict[str, object]:
+    """Everything ``index.html`` needs: the scan form plus the real data on the landing page."""
+    today = datetime.fromtimestamp(ctx.now(), UTC).date()
     return {
         "situations": SITUATIONS,
         "shelf_life": SHELF_LIFE,
-        "form": {"port": "443", "situations": [], "shelf_life": ""},
-        "error": None,
+        "form": form or {"port": "443", "situations": [], "shelf_life": ""},
+        "error": error,
         "allow_private": ctx.settings.allow_private_targets,
+        **home_context(today),
     }
 
 
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    return get_ctx(request).page(request, "index.html", _form_context(request))
+    ctx = get_ctx(request)
+    return ctx.page(request, "index.html", landing_context(ctx))
 
 
 def _rubric() -> dict[str, tuple[list[str], list[list[str]]]]:
@@ -98,7 +104,9 @@ def healthz(request: Request) -> JSONResponse:
 
 @router.get("/robots.txt")
 def robots() -> PlainTextResponse:
-    return PlainTextResponse("User-agent: *\nDisallow: /r/\nDisallow: /c/\nDisallow: /api/\n")
+    """Result pages (/r/, /c/) are NOT disallowed: a crawler must fetch one to see its noindex
+    (meta tag and ``X-Robots-Tag``). A disallowed URL can still be indexed from links alone."""
+    return PlainTextResponse("User-agent: *\nDisallow: /api/\n")
 
 
 @router.get("/.well-known/security.txt")

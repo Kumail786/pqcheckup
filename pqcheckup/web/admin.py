@@ -4,6 +4,8 @@
 
     pqcheckup-admin [--db PATH] leads list [--limit N]
     pqcheckup-admin [--db PATH] leads export --csv [--out FILE]
+    pqcheckup-admin [--db PATH] leads delete ID [--yes]
+    pqcheckup-admin [--db PATH] results delete SCAN_ID [--yes]
     pqcheckup-admin [--db PATH] blocklist add DOMAIN [--years N] [--method manual]
     pqcheckup-admin [--db PATH] blocklist remove DOMAIN
     pqcheckup-admin [--db PATH] blocklist list
@@ -14,6 +16,13 @@ The database path defaults to ``$PQCHECKUP_DB_PATH`` (then ``./build/pqcheckup.d
 ``blocklist add``
 mirrors a verified opt-out (manual requests by email): it also deletes the domain's stored
 results. ``purge`` runs one retention pass, or deletes one domain's results with ``--domain``.
+
+``leads delete`` and ``results delete`` honour deletion requests ("Ask us to delete a result or
+your audit request at any time"). Both print what they are about to delete and ask for
+confirmation; ``--yes`` skips the question (needed when stdin is not a terminal, otherwise
+nothing is deleted and the exit status is 1). ``results delete`` removes the result and every
+copy of its handshakes (re-filtered versions and 1-hour cache reuses share them, and the cache
+would serve them again), and unlinks their usage events (the counts stay).
 """
 
 from __future__ import annotations
@@ -21,19 +30,21 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import re
 import sys
 import time
 from collections.abc import Sequence
 from dataclasses import asdict, fields
 from typing import TextIO
 
-from pqcheckup.web.db import Database, LeadRow, iso_at
+from pqcheckup.web.db import Database, LeadRow, ScanRow, iso_at
 from pqcheckup.web.security import strip_controls
 from pqcheckup.web.validation import TargetRejected, normalize_domain
 
 __all__ = ["main"]
 
 CSV_FIELDS = [f.name for f in fields(LeadRow)]
+SCAN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")  # as pqcheckup.web.context.SCAN_ID_RE
 
 
 def _db(args: argparse.Namespace) -> Database:
@@ -70,12 +81,7 @@ def _leads_list(db: Database, limit: int, out: TextIO) -> None:
         print("no leads", file=out)
         return
     for lead in leads:
-        company = f" ({_t(lead.company)})" if lead.company else ""
-        scan = f" scan={_t(lead.scan_id)}" if lead.scan_id else ""
-        print(
-            f"#{lead.id} {_t(lead.created_at)} {_t(lead.name)} <{_t(lead.email)}>{company}{scan}",
-            file=out,
-        )
+        print(_lead_line(lead), file=out)
         extras = [
             f"country={_t(lead.country)}" if lead.country else "",
             f"budget={_t(lead.budget)}" if lead.budget else "",
@@ -93,6 +99,77 @@ def _leads_export(db: Database, out: TextIO) -> None:
     writer.writeheader()
     for lead in reversed(db.list_leads()):
         writer.writerow({k: _safe_csv_cell(v) for k, v in asdict(lead).items()})
+
+
+def _confirm(question: str, yes: bool, out: TextIO, inp: TextIO) -> bool:
+    """``--yes``, or an interactive "y"; never deletes silently when stdin is not a terminal."""
+    if yes:
+        return True
+    if not inp.isatty():
+        print("not deleted: add --yes to confirm (stdin is not a terminal)", file=out)
+        return False
+    print(f"{question} [y/N] ", end="", file=out, flush=True)
+    answer = inp.readline().strip().lower()
+    if answer in ("y", "yes"):
+        return True
+    print("not deleted", file=out)
+    return False
+
+
+def _lead_line(lead: LeadRow) -> str:
+    company = f" ({_t(lead.company)})" if lead.company else ""
+    scan = f" scan={_t(lead.scan_id)}" if lead.scan_id else ""
+    return f"#{lead.id} {_t(lead.created_at)} {_t(lead.name)} <{_t(lead.email)}>{company}{scan}"
+
+
+def _leads_delete(db: Database, lead_id: int, yes: bool, out: TextIO, inp: TextIO) -> int:
+    lead = db.get_lead(lead_id)
+    if lead is None:
+        print(f"no lead #{lead_id}", file=out)
+        return 1
+    print(f"lead {_lead_line(lead)}", file=out)
+    if not _confirm(f"Delete lead #{lead.id}?", yes, out, inp):
+        return 1
+    deleted, unlinked = db.delete_lead(lead)
+    db.checkpoint()  # secure_delete zeroed the row; drop old copies from the WAL too
+    print(
+        f"deleted lead #{lead.id} ({_t(lead.name)} <{_t(lead.email)}>); "
+        f"unlinked {unlinked} usage event(s)",
+        file=out,
+    )
+    return 0 if deleted else 1
+
+
+def _result_line(row: ScanRow) -> str:
+    what = "website" if row.kind == "endpoint" else "code"
+    grade = f" grade {_t(row.grade)}" if row.grade else ""
+    return f"{row.id} {what} {_t(row.target)} {row.state}{grade} created {_t(row.created_at)}"
+
+
+def _results_delete(db: Database, scan_id: str, yes: bool, out: TextIO, inp: TextIO) -> int:
+    scan_id = scan_id.strip().rstrip("/").rsplit("/", 1)[-1]  # accept a pasted result link
+    row = db.get_scan(scan_id) if SCAN_ID_RE.match(scan_id) else None
+    if row is None:
+        print(f"no result {_t(scan_id)}", file=out)
+        return 1
+    ids = db.scan_copies(row)
+    print(f"result {_result_line(row)}", file=out)
+    copies = [i for i in ids if i != row.id]
+    if copies:
+        print(f"and {len(copies)} copy(ies) of the same handshakes:", file=out)
+        for other in copies:
+            copy_row = db.get_scan(other)
+            if copy_row is not None:
+                print(f"  {_result_line(copy_row)}", file=out)
+    if not _confirm(f"Delete {len(ids)} result(s)?", yes, out, inp):
+        return 1
+    deleted, unlinked = db.delete_scans(ids)
+    db.checkpoint()
+    print(
+        f"deleted {deleted} result(s): {', '.join(ids)}; unlinked {unlinked} usage event(s)",
+        file=out,
+    )
+    return 0
 
 
 def _stats(db: Database, out: TextIO) -> None:
@@ -140,6 +217,17 @@ def _parser() -> argparse.ArgumentParser:
     leads_export = leads_sub.add_parser("export", help="all leads as CSV")
     leads_export.add_argument("--csv", action="store_true", required=True, help="CSV output")
     leads_export.add_argument("--out", default="-", help="file path or - for stdout")
+    leads_delete = leads_sub.add_parser("delete", help="delete one audit request")
+    leads_delete.add_argument("id", type=int, help="the #number shown by leads list")
+    leads_delete.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+
+    results = sub.add_parser("results", help="stored website and code results")
+    results_sub = results.add_subparsers(dest="action", required=True)
+    results_delete = results_sub.add_parser(
+        "delete", help="delete one result (and copies of its handshakes)"
+    )
+    results_delete.add_argument("scan_id", help="the result id, or its /r/ or /c/ link")
+    results_delete.add_argument("--yes", action="store_true", help="do not ask for confirmation")
 
     block = sub.add_parser("blocklist", help="domains that must not be scanned")
     block_sub = block.add_subparsers(dest="action", required=True)
@@ -157,13 +245,16 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, stdin: TextIO | None = None) -> int:
     args = _parser().parse_args(argv)
     out = sys.stdout
+    inp = stdin if stdin is not None else sys.stdin
     db = _db(args)
     if args.command == "leads":
         if args.action == "list":
             _leads_list(db, args.limit, out)
+        elif args.action == "delete":
+            return _leads_delete(db, args.id, args.yes, out, inp)
         elif args.out == "-":
             _leads_export(db, out)
         else:
@@ -200,6 +291,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"  ({_t(entry['method'])})",
                     file=out,
                 )
+    elif args.command == "results":
+        return _results_delete(db, args.scan_id, args.yes, out, inp)
     elif args.command == "stats":
         _stats(db, out)
     elif args.command == "purge":

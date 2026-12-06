@@ -483,8 +483,17 @@ FROZEN_SIGNATURES = {
         ("scan_id", KW, True),
         ("now", KW, True),
     ],
-    "pqcheckup.report.render": [("report", POS, False), ("fmt", POS, False)],
-    "pqcheckup.report.render_html": [("report", POS, False), ("standalone", KW, True)],
+    # ``audience`` (Dec 2026 claims audit): optional, so existing callers are unaffected.
+    "pqcheckup.report.render": [
+        ("report", POS, False),
+        ("fmt", POS, False),
+        ("audience", KW, True),
+    ],
+    "pqcheckup.report.render_html": [
+        ("report", POS, False),
+        ("standalone", KW, True),
+        ("audience", KW, True),
+    ],
     "pqcheckup.web.app.create_app": [("settings", POS, True), ("scanner", KW, True)],
     "pqcheckup.web.app.run": [("argv", POS, True)],
 }

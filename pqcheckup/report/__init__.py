@@ -9,15 +9,32 @@ from __future__ import annotations
 from pqcheckup.constants import OUTPUT_FORMATS
 from pqcheckup.models import Report
 
-__all__ = ["render", "render_html"]
+__all__ = ["AUDIENCES", "render", "render_html", "scanned_at"]
+
+# Who reads the HTML: "cli" (the command line tool, the Action, the API) names CLI flags such as
+# --ssh; "web" (the hosted service) names the form options instead.
+AUDIENCES = ("cli", "web")
 
 
-def render(report: Report, fmt: str) -> str:
-    """Render ``report`` as ``fmt`` ∈ ``constants.OUTPUT_FORMATS``; ``ValueError`` otherwise."""
+def scanned_at(report: Report) -> str:
+    """When the evidence was collected: the earliest endpoint handshake time, or (code-only
+    reports) when the report was built. A report rebuilt later from stored handshakes keeps the
+    handshake time, unlike ``report.generated_at``."""
+    times = [ep.scanned_at for ep in report.endpoints if ep.scanned_at]
+    return min(times) if times else report.generated_at
+
+
+def render(report: Report, fmt: str, *, audience: str = "cli") -> str:
+    """Render ``report`` as ``fmt`` ∈ ``constants.OUTPUT_FORMATS``; ``ValueError`` otherwise.
+
+    ``audience`` (see :data:`AUDIENCES`) only changes the wording of the HTML report.
+    """
     if fmt not in OUTPUT_FORMATS:
         raise ValueError(f"unknown format {fmt!r}; choose from {', '.join(OUTPUT_FORMATS)}")
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}; choose from {', '.join(AUDIENCES)}")
     if fmt == "html":
-        return render_html(report)
+        return render_html(report, audience=audience)
     if fmt == "json":
         from pqcheckup.report.json_report import render_json
 
@@ -35,8 +52,8 @@ def render(report: Report, fmt: str) -> str:
     return render_markdown(report)
 
 
-def render_html(report: Report, *, standalone: bool = True) -> str:
+def render_html(report: Report, *, standalone: bool = True, audience: str = "cli") -> str:
     """Full document with embedded CSS, or (``standalone=False``) a body fragment, no <style>."""
     from pqcheckup.report.html import render_html as _render_html
 
-    return _render_html(report, standalone=standalone)
+    return _render_html(report, standalone=standalone, audience=audience)

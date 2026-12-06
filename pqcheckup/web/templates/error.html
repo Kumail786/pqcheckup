@@ -1,11 +1,18 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}{{ title }} · Post-Quantum Checkup{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<section class="card error-page">
-  <p class="eyebrow">Error {{ status }}</p>
-  <h1>{{ title }}</h1>
-  <p>{{ message }}</p>
-  <p><a class="btn btn-primary" href="/">Back to the start</a></p>
+<section class="band error-band" aria-labelledby="error-title">
+  <div class="hero-dots" aria-hidden="true"></div>
+  <div class="frame">
+    <div class="state-panel">
+      <p class="error-code" aria-hidden="true">{{ status }}</p>
+      <p class="section-label">Error {{ status }}</p>
+      <h1 id="error-title">{{ title }}</h1>
+      <p class="lede">{{ message }}</p>
+      <p><a class="btn btn-primary" href="/">Back to the start {{ ui.icon("arrow") }}</a></p>
+    </div>
+  </div>
 </section>
 {% endblock %}

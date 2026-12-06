@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -11,16 +12,19 @@ from starlette.responses import Response
 
 from pqcheckup.constants import OUTPUT_FILENAMES
 from pqcheckup.models import Report
-from pqcheckup.report.copy import deadline_when
+from pqcheckup.report import scanned_at
+from pqcheckup.report.copy import GRADE_MEANINGS, deadline_when
 from pqcheckup.web.content import situation_labels
-from pqcheckup.web.security import DOWNLOAD_HTML_CSP
+from pqcheckup.web.security import DOWNLOAD_HTML_CSP, ROBOTS_NOINDEX, log_ref
 
 __all__ = [
     "download_response",
     "format_date",
     "format_ts",
+    "reason_check",
     "report_fragment",
     "result_view",
+    "verification_label",
 ]
 
 log = logging.getLogger("pqcheckup.web")
@@ -67,7 +71,8 @@ def verification_label(verification: str, reviewed: str) -> str:
 
 
 def report_fragment(report: Report) -> Markup | None:
-    """The report body from ``pqcheckup.report.render_html(..., standalone=False)``.
+    """The report body from ``pqcheckup.report.render_html(..., standalone=False)``, worded for
+    the website (``audience="web"``: form options instead of CLI flags).
 
     This is the only HTML the templates mark safe: the renderer escapes every dynamic value and
     emits no scripts, inline styles or external resources (IMPLEMENTATION_PLAN §7.6).
@@ -75,9 +80,9 @@ def report_fragment(report: Report) -> Markup | None:
     from pqcheckup import report as report_mod
 
     try:
-        html = report_mod.render_html(report, standalone=False)
+        html = report_mod.render_html(report, standalone=False, audience="web")
     except Exception:
-        log.exception("report fragment rendering failed for scan %s", report.scan_id)
+        log.exception("report fragment rendering failed for result %s", log_ref(report.scan_id))
         return None
     return Markup(html)  # noqa: S704 - trusted renderer output, see docstring
 
@@ -85,6 +90,38 @@ def report_fragment(report: Report) -> Markup | None:
 def _days_text(days: int, date_text: str, iso: str) -> str:
     # Same wording as the report itself (single source of truth in report.copy).
     return deadline_when(iso, days, date_text)
+
+
+_GRADE_REASON = re.compile(r"^(?:Base|Code) grade ([A-F])\b")
+_SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
+
+
+def reason_check(text: str) -> dict[str, str]:
+    """A reason line as a check row: ``status`` (pass/warn/fail/info), a ``word`` and the text.
+
+    The status is read from the reason's own wording ("Base grade B: ...", "... at most C."),
+    so colour is never the only signal: the word and an icon carry it too.
+    """
+    match = _GRADE_REASON.match(text)
+    if match:
+        grade = match.group(1)
+        status, word = {"A": ("pass", "Pass"), "B": ("warn", "Gap")}.get(grade, ("fail", "Fail"))
+    elif "at most" in text:
+        status, word = "warn", "Limit"
+    elif text.endswith("The grade is F."):
+        status, word = "fail", "Fail"
+    else:
+        status, word = "info", "Note"
+    return {"status": status, "word": word, "text": text}
+
+
+def _top_severity(report: Report, remediation_id: str) -> str:
+    found = {
+        str(getattr(f.severity, "value", f.severity))
+        for f in report.findings
+        if f.remediation_ids and f.remediation_ids[0] == remediation_id
+    }
+    return next((s for s in _SEVERITY_ORDER if s in found), "medium")
 
 
 def result_view(report: Report) -> dict[str, Any]:
@@ -95,10 +132,13 @@ def result_view(report: Report) -> dict[str, Any]:
     for action in summary.top_actions[:1]:
         rem = remediations.get(action.remediation_id)
         top_fix = {
+            "id": action.remediation_id,
             "title": rem.title if rem else action.title,
             "effort": EFFORT_LABELS.get(rem.effort, rem.effort) if rem else "",
             "verification": verification_label(rem.verification, rem.reviewed) if rem else "",
+            "verified": bool(rem and rem.verification == "V"),
             "count": action.finding_count,
+            "severity": _top_severity(report, action.remediation_id),
         }
     reasons: list[str] = []
     for grade_result in summary.domain_grades.values():
@@ -120,6 +160,10 @@ def result_view(report: Report) -> dict[str, Any]:
         {
             "title": d.title,
             "when": _days_text(d.days_remaining, d.date_text, d.date),
+            "date": format_date(d.date),
+            "iso": d.date[:10],
+            "days": d.days_remaining,
+            "issued": d.days_remaining < 0 and d.date_text.lower().startswith("issued"),
             "reported": d.label == "reported",
             "upcoming": d.days_remaining >= 0,
         }
@@ -130,13 +174,16 @@ def result_view(report: Report) -> dict[str, Any]:
     return {
         "grade": summary.overall_grade.value,
         "headline": summary.headline,
+        "meaning": GRADE_MEANINGS.get(summary.overall_grade.value, ""),
         "reasons": reasons[:4],
+        "checks": [reason_check(r) for r in reasons[:4]],
         "top_fix": top_fix,
         # Nearest upcoming dates first; rules already in force only fill the remaining slots.
         "deadlines": (upcoming + in_force)[:3],
         "deadline_cta": (upcoming or deadlines or [None])[0],
         "frameworks": situation_labels(report.options.frameworks),
-        "scanned_at": format_ts(report.generated_at),
+        # When the handshakes ran, not when this report was (re)built.
+        "scanned_at": format_ts(scanned_at(report)),
     }
 
 
@@ -145,7 +192,7 @@ def download_response(report: Report, fmt: str, text: str) -> Response:
     headers = {
         "content-disposition": f'attachment; filename="{OUTPUT_FILENAMES[fmt]}"',
         "cache-control": "no-store",
-        "x-robots-tag": "noindex",
+        "x-robots-tag": ROBOTS_NOINDEX,
     }
     if fmt == "html":
         headers["content-security-policy"] = DOWNLOAD_HTML_CSP

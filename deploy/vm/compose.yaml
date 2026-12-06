@@ -2,6 +2,7 @@
 # Setup and deploys: deploy/vm/README.md. Run from the repository root, for example:
 #   docker compose --env-file /srv/pqcheckup/pqcheckup.env -f deploy/vm/compose.yaml up -d --build
 # One app container only: SQLite lives on the pqcheckup_data volume.
+# Container logs are capped at 3 x 10 MB per service; neither service logs IP addresses.
 name: pqcheckup
 
 services:
@@ -10,6 +11,11 @@ services:
       context: ../..
     image: pqcheckup:local
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file: ${PQCHECKUP_ENV_FILE:-/srv/pqcheckup/pqcheckup.env}
     environment:
       PQCHECKUP_ENV: production
@@ -33,6 +39,11 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       app:
         condition: service_healthy

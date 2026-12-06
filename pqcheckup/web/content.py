@@ -140,12 +140,14 @@ PROBES: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "Realistic browser hello",
-        "One full-size hybrid hello with a real ML-KEM key share (about 1.2 KB).",
+        "One full-size hybrid hello, about 1.4 KB in total, with a real ML-KEM key share "
+        "(about 1.2 KB).",
         "Catches firewalls and load balancers that drop large hellos.",
     ),
     (
         "Certificate chain",
-        "One normal TLS handshake.",
+        "One normal TLS handshake (a second one, without verification, only if the first fails, "
+        "for example because the certificate does not verify).",
         "Reads the certificate chain. Nothing is sent after the handshake.",
     ),
     (
@@ -156,7 +158,7 @@ PROBES: tuple[tuple[str, str, str], ...] = (
     (
         "HTTP/3 check (only if the site offers it)",
         "One QUIC hello over UDP offering X25519MLKEM768 and x25519; a second one only if the "
-        "server picks x25519.",
+        "server picks x25519 or refuses the first.",
         "Shows what browsers using HTTP/3 get. It never changes the grade.",
     ),
     (
@@ -254,12 +256,28 @@ def _pretty(key: str) -> str:
     return key.replace("_", " ").strip().capitalize() if key.islower() else key
 
 
+# Internal identifiers that mean nothing to a reader of the public page.
+RUBRIC_HIDDEN_KEYS = frozenset({"status", "id"})
+RUBRIC_HEADERS = {"max_grade": "Grade at most", "rules": "Report rule IDs"}
+
+
+def _cell(key: str, value: object) -> str:
+    text = str(value)
+    if key == "rules":  # "A,B,C" -> "A, B, C" so long id lists wrap
+        text = ", ".join(part.strip() for part in text.split(",") if part.strip())
+    return text
+
+
 def rubric_table(rows: Sequence[dict[str, object]]) -> tuple[list[str], list[list[str]]]:
-    """Generic ``(headers, rows)`` for a ``RUBRIC_*`` list of dicts (keys of the first row)."""
+    """Public ``(headers, rows)`` for a ``RUBRIC_*`` list of dicts (keys of the first row).
+
+    Internal status codes and cap ids are left out; rule ids stay (reports and SARIF use them).
+    """
     if not rows:
         return [], []
-    keys = list(rows[0].keys())
-    return [_pretty(k) for k in keys], [[str(r.get(k, "")) for k in keys] for r in rows]
+    keys = [k for k in rows[0] if k not in RUBRIC_HIDDEN_KEYS]
+    headers = [RUBRIC_HEADERS.get(k, _pretty(k)) for k in keys]
+    return headers, [[_cell(k, r.get(k, "")) for k in keys] for r in rows]
 
 
 _MD_INLINE = re.compile(r"`([^`]{0,400})`|\*\*([^*]{0,400})\*\*")
