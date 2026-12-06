@@ -11,6 +11,7 @@ import importlib.metadata
 import importlib.util
 import inspect
 import json
+import re
 import subprocess
 import sys
 from dataclasses import fields, is_dataclass
@@ -585,7 +586,10 @@ def test_openssl_fixture_finds_pq_capable_openssl(openssl_bin: str) -> None:
     out = subprocess.run(
         [openssl_bin, "version"], capture_output=True, text=True, check=True
     ).stdout
-    assert out.startswith("OpenSSL 3.")
+    # OpenSSL 3.5+ (first with ML-KEM) or any later major, e.g. 4.x.
+    m = re.match(r"OpenSSL (\d+)\.(\d+)", out)
+    assert m, out
+    assert (int(m[1]), int(m[2])) >= (3, 5), out
     groups = subprocess.run(
         [openssl_bin, "list", "-tls-groups"], capture_output=True, text=True, check=True
     ).stdout

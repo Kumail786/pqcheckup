@@ -14,7 +14,7 @@ from tests.web.conftest import TEST_SECRET, Web, make_zip
 EXPECTED = {
     "content-security-policy": CSP,
     "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer",
+    "referrer-policy": "same-origin",
     "x-frame-options": "DENY",
     "permissions-policy": "camera=(), microphone=(), geolocation=()",
     "cross-origin-opener-policy": "same-origin",
@@ -200,6 +200,22 @@ def test_origin_checked_in_production(make_web: Callable[..., Web]) -> None:
     assert ok.status_code == 303
     no_origin = prod.client.post("/scan", data={**data, "domain": "example.net"})
     assert no_origin.status_code == 303
+    # Opaque origins (sandboxed frames, data: URLs, or any page with Referrer-Policy:
+    # no-referrer) send "Origin: null". It is refused, which is why the site's own pages
+    # must not use no-referrer (Chrome then sends "null" on our own forms).
+    null = prod.client.post(
+        "/scan", data={**data, "domain": "example.com"}, headers={"Origin": "null"}
+    )
+    assert null.status_code == 403
+
+
+def test_referrer_policy_keeps_same_origin_form_posts_working() -> None:
+    # Regression (first deploy, 6 Dec 2026): no-referrer made every real browser's scan
+    # form post arrive with "Origin: null" and get a 403 in production.
+    from pqcheckup.web.security import BASE_HEADERS
+
+    policy = dict(BASE_HEADERS)["referrer-policy"]
+    assert policy in {"same-origin", "strict-origin", "strict-origin-when-cross-origin"}
 
 
 # --------------------------------------------------------------------------- body limits

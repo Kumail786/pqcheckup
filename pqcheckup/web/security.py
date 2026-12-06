@@ -65,7 +65,10 @@ DOWNLOAD_HTML_CSP = (
 )
 BASE_HEADERS: tuple[tuple[str, str], ...] = (
     ("x-content-type-options", "nosniff"),
-    ("referrer-policy", "no-referrer"),
+    # same-origin, not no-referrer: under no-referrer browsers send "Origin: null" on our own
+    # form posts, which the production Origin check must refuse. Other sites still get no
+    # referrer, so report URLs never leak through outbound links.
+    ("referrer-policy", "same-origin"),
     ("x-frame-options", "DENY"),
     ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
     ("cross-origin-opener-policy", "same-origin"),
