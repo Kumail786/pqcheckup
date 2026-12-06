@@ -1,0 +1,224 @@
+# Rust rules (rsa, p256/p384/k256, ed25519-dalek, x25519-dalek, ring, openssl, rustls, md5/sha1/des,
+# ml-kem / ml-dsa / pqcrypto / oqs crates). Written from the crate documentation on docs.rs.
+schema_version = 1
+
+[[rule]]
+id = "RS-RSA-KEYGEN"
+title = "RSA key generation (rsa crate / openssl crate)"
+languages = ["rust"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsaprivatekey::new", "rsa::generate"]
+patterns = ['\bRsaPrivateKey::new\s{0,3}\(\s{0,3}&?\s{0,3}mut\s{1,3}[A-Za-z_][A-Za-z0-9_]{0,40}\s{0,3},\s{0,3}(?P<key_size>\d{3,5})?', '\bRsa::generate\s{0,3}\(\s{0,3}(?P<key_size>\d{3,5})?']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM (ml-kem crate) or ML-DSA (ml-dsa crate). The rsa crate also has a known timing side channel (RUSTSEC-2023-0071)."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+references = ["https://docs.rs/rsa/latest/rsa/"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "RS-RSA-USE"
+title = "RSA encryption or signature (rsa crate)"
+languages = ["rust"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["oaep", "pkcs1v15", "pss"]
+requires_any = ['\buse\s{1,3}rsa::', '\brsa::']
+patterns = ['\b(?P<scheme>Oaep|Pkcs1v15Encrypt)::new\s{0,3}(?:::<[^>]{1,60}>)?\s{0,3}\(', '\b(?P<scheme>Pkcs1v15Encrypt)\b\s{0,3}[,)]', '\b(?P<sig>pkcs1v15|pss)::(?:SigningKey|VerifyingKey|BlindedSigningKey)\s{0,3}(?:::<[^>]{1,60}>)?\s{0,3}::(?:new|random)']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM (ml-kem crate)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "sig matches '.'"
+category = "QV-SIG"
+severity = "medium"
+message = "RSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (ml-dsa crate)."
+
+[[rule]]
+id = "RS-ECDSA"
+title = "ECDSA / secp256k1 signing key (RustCrypto p256/p384/k256)"
+languages = ["rust"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["signingkey"]
+requires_any = ['\b(?:p256|p384|p521|k256|ecdsa)::']
+patterns = ['\b(?P<curve>p256|p384|p521|k256)::ecdsa::SigningKey::(?:random|from_bytes|from_slice)\s{0,3}\(', '\b(?:ecdsa::)?SigningKey::<\s{0,3}(?P<curve>NistP256|NistP384|NistP521|Secp256k1)\s{0,3}>::(?:random|from_bytes)']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (ml-dsa crate)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "curve in ['k256', 'Secp256k1']"
+algorithm = "secp256k1"
+
+[[rule]]
+id = "RS-ECDH-X25519"
+title = "ECDH / X25519 key agreement (x25519-dalek, p256::ecdh, ring::agreement)"
+languages = ["rust"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+keywords = ["ephemeralsecret", "staticsecret", "agreement::", "ecdh::"]
+patterns = ['\b(?P<cls>EphemeralSecret|StaticSecret|ReusableSecret)::(?:random_from_rng|random|new)\s{0,3}\(', '\bagreement::(?P<ring>X25519|ECDH_P256|ECDH_P384)\b', '\b(?P<curve>p256|p384|p521|k256)::ecdh::EphemeralSecret\b']
+message = "This key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM (ml-kem crate) or hybrid X-Wing."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "ring matches '^ECDH'"
+algorithm = "ECDH"
+[[rule.when]]
+condition = "curve matches '.'"
+algorithm = "ECDH"
+
+[[rule]]
+id = "RS-ED25519"
+title = "Ed25519 signing key (ed25519-dalek / ring)"
+languages = ["rust"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "Ed25519"
+keywords = ["ed25519"]
+patterns = ['\bed25519_dalek::SigningKey\b', '\bSigningKey::generate\s{0,3}\(', '\bEd25519KeyPair::(?:generate_pkcs8|from_pkcs8|from_seed_unchecked)\s{0,3}\(', '\bsignature::(?P<ring>ECDSA_P256_SHA256_ASN1_SIGNING|ECDSA_P256_SHA256_FIXED_SIGNING|ECDSA_P384_SHA384_ASN1_SIGNING|RSA_PKCS1_SHA256|RSA_PSS_SHA256|RSA_PKCS1_2048_8192_SHA256)\b']
+message = "These signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (ml-dsa crate)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "ring matches '^ECDSA'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "ring matches '^RSA'"
+algorithm = "RSA"
+
+[[rule]]
+id = "RS-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1)"
+languages = ["rust"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5", "sha1"]
+patterns = ['\b(?P<alg>Md5|Sha1)::(?:new|digest)\s{0,3}\(', '\bmd5::compute\s{0,3}\(', '\bMessageDigest::(?P<alg2>md5|sha1)\s{0,3}\(', '\bdigest::(?P<alg3>SHA1_FOR_LEGACY_USE_ONLY)\b']
+message = "This hash is broken for security use (collisions can be created). If it protects anything, use SHA-256 or SHA-3; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['Sha1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg2 in ['sha1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg3 matches '.'"
+algorithm = "SHA-1"
+
+[[rule]]
+id = "RS-WEAK-CIPHER"
+title = "Broken cipher (DES, 3DES, RC4, Blowfish)"
+languages = ["rust"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["des", "rc4", "blowfish", "tdes"]
+patterns = ['\b(?P<alg>Des|TdesEde3|TdesEde2|Rc4|Blowfish)::(?:new|new_from_slice)\s{0,3}\(', '\bCipher::(?P<ossl>des_ede3_cbc|des_cbc|des_ecb|rc4|bf_cbc|bf_ecb)\s{0,3}\(']
+message = "This cipher is broken or obsolete today, independent of quantum computers. Use AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg matches '^Tdes'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "ossl matches '^des_ede3'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['Rc4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "ossl in ['rc4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['Blowfish']"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "ossl matches '^bf'"
+algorithm = "Blowfish"
+severity = "high"
+
+[[rule]]
+id = "RS-RUSTLS-KX"
+title = "rustls key-exchange groups without a post-quantum group"
+languages = ["rust"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["kx_groups"]
+patterns = ['\bkx_groups\s{0,3}(?::|=)\s{0,3}(?:vec!)?\s{0,3}(?:&\s{0,3})?\[(?P<groups>[^\]]{0,300})\]']
+message = "This kx_groups list replaces the rustls defaults. Without X25519MLKEM768 it turns off hybrid post-quantum key exchange (on by default since rustls 0.23.27 with aws-lc-rs)."
+remediation = ["code.rust.rustls_pq"]
+[[rule.when]]
+condition = "groups matches '(?i)mlkem'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "kx_groups includes a hybrid post-quantum group. Good."
+remediation = []
+
+[[rule]]
+id = "RS-PQ"
+title = "Post-quantum algorithm (ml-kem / ml-dsa / slh-dsa / oqs crates)"
+languages = ["rust"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["mlkem", "mldsa", "ml_kem", "ml_dsa", "slh_dsa", "oqs"]
+patterns = ['\b(?P<name>MlKem512|MlKem768|MlKem1024|MlDsa44|MlDsa65|MlDsa87|ML_KEM_768|ML_KEM_1024|ML_KEM_512)\b', '\buse\s{1,3}(?P<crate>ml_kem|ml_dsa|slh_dsa)::', '\boqs::(?:kem|sig)::Algorithm::(?P<name2>MlKem\d{3,4}|MlDsa\d{2})\b']
+message = "This code uses a NIST-standard post-quantum algorithm. Good."
+remediation = []
+[[rule.when]]
+condition = "name matches '512'"
+algorithm = "ML-KEM-512"
+[[rule.when]]
+condition = "name matches '1024'"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "name matches '(?i)dsa'"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "name matches '(?i)dsa44'"
+algorithm = "ML-DSA-44"
+[[rule.when]]
+condition = "name matches '(?i)dsa87'"
+algorithm = "ML-DSA-87"
+[[rule.when]]
+condition = "crate in ['ml_dsa']"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "crate in ['slh_dsa']"
+algorithm = "SLH-DSA"
+[[rule.when]]
+condition = "name2 matches 'Dsa'"
+algorithm = "ML-DSA-65"
+
+[[rule]]
+id = "RS-PQ-PRESTANDARD"
+title = "Pre-standard post-quantum algorithm (Kyber/Dilithium crates)"
+languages = ["rust"]
+category = "PQ"
+severity = "low"
+confidence = "high"
+algorithm = "Kyber-prestandard"
+keywords = ["kyber", "dilithium"]
+patterns = ['\buse\s{1,3}(?P<name>pqcrypto_kyber|pqc_kyber|pqcrypto_dilithium|crystals_dilithium|kyber_rs|safe_pqc_kyber)\b', '\boqs::(?:kem|sig)::Algorithm::(?P<name>Kyber\d{3,4}|Dilithium\d)\b', '\b(?P<name>X25519Kyber768Draft00)\b']
+message = "{name} is a pre-standard post-quantum algorithm. Update to the FIPS 203/204 versions (ML-KEM / ML-DSA), which are not compatible with the drafts."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "name matches '(?i)dilithium'"
+algorithm = "Dilithium-prestandard"

@@ -1,0 +1,346 @@
+# Go rules (crypto/rsa, crypto/ecdsa, crypto/ecdh, crypto/ed25519, crypto/tls, crypto/mlkem,
+# golang.org/x/crypto, cloudflare/circl, golang-jwt). Written from the Go package documentation.
+schema_version = 1
+
+[[rule]]
+id = "GO-RSA-KEYGEN"
+title = "RSA key generation (crypto/rsa)"
+languages = ["go"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa.generatekey", "rsa.generatemultiprimekey"]
+requires_any = ['''"crypto/rsa"''']
+patterns = ['\brsa\.Generate(?:MultiPrime)?Key\s{0,3}\([^,)]{1,80},\s{0,3}(?:\d{1,2}\s{0,3},\s{0,3})?(?P<key_size>\d{3,5})?']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM (crypto/mlkem, Go 1.24+) or ML-DSA."
+remediation = ["code.go.curve_preferences", "code.rsa_min_size"]
+references = ["https://pkg.go.dev/crypto/rsa"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "GO-RSA-ENCRYPT"
+title = "RSA encryption (crypto/rsa)"
+languages = ["go"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa.encrypt", "rsa.decrypt"]
+requires_any = ['''"crypto/rsa"''']
+patterns = ['\brsa\.(?P<fn>EncryptOAEP|DecryptOAEP|EncryptPKCS1v15|DecryptPKCS1v15|DecryptPKCS1v15SessionKey)\s{0,3}\(']
+message = "RSA encryption ({fn}) protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM (crypto/mlkem)."
+remediation = ["code.kex_to_mlkem"]
+
+[[rule]]
+id = "GO-RSA-SIGN"
+title = "RSA signature (crypto/rsa)"
+languages = ["go"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa.sign", "rsa.verify"]
+requires_any = ['''"crypto/rsa"''']
+patterns = ['\brsa\.(?P<fn>SignPKCS1v15|SignPSS|VerifyPKCS1v15|VerifyPSS)\s{0,3}\((?P<args>[^)]{0,200})']
+message = "RSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA."
+remediation = ["code.jwt.alg_agility"]
+[[rule.extract]]
+name = "hash"
+type = "str"
+source = "args"
+patterns = ['\bcrypto\.([A-Z0-9_]{2,12})\b']
+[[rule.when]]
+condition = "hash in ['MD5', 'SHA1', 'MD5SHA1']"
+category = "WEAK"
+severity = "critical"
+message = "RSA signatures over {hash} can be forged today because the hash is broken. Use SHA-256 or stronger, then plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "GO-ECDSA"
+title = "ECDSA key generation or signature (crypto/ecdsa)"
+languages = ["go"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ecdsa."]
+requires_any = ['''"crypto/ecdsa"''']
+patterns = ['\becdsa\.(?P<fn>GenerateKey|SignASN1|Sign|VerifyASN1|Verify)\s{0,3}\(\s{0,3}(?:elliptic\.(?P<curve>P224|P256|P384|P521)\s{0,3}\(\s{0,3}\))?']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "curve in ['P224']"
+category = "WEAK"
+severity = "high"
+message = "The P-224 curve is weaker than current guidance. Use P-256 or larger now, then plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "GO-ECDH"
+title = "ECDH / X25519 key agreement (crypto/ecdh, x/crypto/curve25519)"
+languages = ["go"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["ecdh.", "curve25519.", "box.generatekey"]
+requires_any = ['''"crypto/ecdh"''', '''"golang\.org/x/crypto/(?:curve25519|nacl/box)"''']
+patterns = ['\becdh\.(?P<curve>P256|P384|P521|X25519)\s{0,3}\(\s{0,3}\)', '\bcurve25519\.(?P<fn>X25519|ScalarMult|ScalarBaseMult)\s{0,3}\(', '\bbox\.(?P<fn>GenerateKey)\s{0,3}\(']
+message = "This key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM (crypto/mlkem) or hybrid X25519MLKEM768."
+remediation = ["code.kex_to_mlkem", "code.go.curve_preferences"]
+[[rule.when]]
+condition = "curve in ['X25519']"
+algorithm = "X25519"
+[[rule.when]]
+condition = "fn matches '.'"
+algorithm = "X25519"
+
+[[rule]]
+id = "GO-ED25519"
+title = "Ed25519 signature key (crypto/ed25519)"
+languages = ["go"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "Ed25519"
+keywords = ["ed25519."]
+requires_any = ['''"crypto/ed25519"''', '''"golang\.org/x/crypto/ed25519"''']
+patterns = ['\bed25519\.(?P<fn>GenerateKey|NewKeyFromSeed|Sign)\s{0,3}\(']
+message = "Ed25519 signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA."
+remediation = ["code.jwt.alg_agility"]
+
+[[rule]]
+id = "GO-DSA"
+title = "DSA (crypto/dsa, deprecated)"
+languages = ["go"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DSA"
+keywords = ["dsa."]
+requires_any = ['''"crypto/dsa"''']
+patterns = ['\bdsa\.(?P<fn>GenerateParameters|GenerateKey|Sign)\s{0,3}\(']
+message = "crypto/dsa is deprecated and DSA is broken by quantum computers. Use Ed25519 or ECDSA now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "GO-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1)"
+languages = ["go"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5.", "sha1.", "md4."]
+requires_any = ['''"crypto/(?:md5|sha1)"''', '''"golang\.org/x/crypto/md4"''']
+patterns = ['\b(?P<alg>md5|sha1|md4)\.(?:New|Sum)\s{0,3}\(']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use SHA-256 or SHA-3; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['sha1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg in ['md4']"
+algorithm = "MD4"
+
+[[rule]]
+id = "GO-WEAK-CIPHER"
+title = "Broken cipher (DES, 3DES, RC4, Blowfish)"
+languages = ["go"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["des.new", "rc4.new", "blowfish.new"]
+requires_any = ['''"crypto/(?:des|rc4)"''', '''"golang\.org/x/crypto/blowfish"''']
+patterns = ['\b(?:des\.(?P<des>NewCipher|NewTripleDESCipher)|(?P<alg>rc4|blowfish)\.NewCipher)\s{0,3}\(']
+message = "This cipher is broken or obsolete today, independent of quantum computers. Use AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "des in ['NewTripleDESCipher']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['rc4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['blowfish']"
+algorithm = "Blowfish"
+severity = "high"
+
+[[rule]]
+id = "GO-TLS-LEGACY"
+title = "Legacy TLS version allowed (crypto/tls MinVersion)"
+languages = ["go"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["minversion"]
+requires_any = ['''"crypto/tls"''']
+patterns = ['\bMinVersion\s{0,3}:\s{0,3}tls\.(?P<ver>VersionTLS10|VersionTLS11|VersionSSL30)\b']
+message = "{ver} allows an obsolete protocol version with known attacks. Set MinVersion to tls.VersionTLS12 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+[[rule.when]]
+condition = "ver in ['VersionTLS11']"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "ver in ['VersionSSL30']"
+algorithm = "SSLv3"
+
+[[rule]]
+id = "GO-TLS-CURVES"
+title = "TLS CurvePreferences without a post-quantum group"
+languages = ["go"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["curvepreferences"]
+requires_any = ['''"crypto/tls"''']
+patterns = ['\bCurvePreferences\s{0,3}:\s{0,3}\[\]tls\.CurveID\s{0,3}\{(?P<curves>[^}]{0,300})\}']
+message = "Setting CurvePreferences without tls.X25519MLKEM768 turns off hybrid post-quantum key exchange (on by default since Go 1.24). Add X25519MLKEM768 first, or remove the setting."
+remediation = ["code.go.curve_preferences"]
+[[rule.when]]
+condition = "curves matches 'MLKEM'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "CurvePreferences includes a hybrid post-quantum group. Good."
+remediation = []
+
+[[rule]]
+id = "GO-TLS-GODEBUG"
+title = "Hybrid post-quantum TLS turned off (GODEBUG tlsmlkem=0 / tlskyber=0)"
+languages = ["go"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["tlsmlkem", "tlskyber"]
+patterns = ['\b(?P<setting>tlsmlkem|tlskyber)\s{0,3}=\s{0,3}0\b']
+message = "{setting}=0 turns off the default hybrid post-quantum TLS key exchange. Remove it."
+remediation = ["code.go.curve_preferences"]
+
+[[rule]]
+id = "GO-SSH-ALGORITHMS"
+title = "Weak or classical-only SSH algorithms (x/crypto/ssh)"
+languages = ["go"]
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "SHA-1"
+keywords = ["ssh.keyalgo", "insecure", "keyexchanges", "ssh.kexalgo"]
+requires_any = ['''"golang\.org/x/crypto/ssh"''']
+patterns = ['\bssh\.(?P<name>KeyAlgoDSA|InsecureKeyExchangeDH1SHA1|InsecureKeyExchangeDH14SHA1|InsecureCertAlgoDSAv01|InsecureKeyAlgoDSA|KeyAlgoRSA|InsecureHostKeyCallback)\b', '\bKeyExchanges\s{0,3}:\s{0,3}\[\]string\s{0,3}\{(?P<kex>[^}]{0,300})\}']
+message = "{name} is a weak SSH algorithm. Remove it."
+remediation = ["openssh.remove_weak"]
+[[rule.when]]
+condition = "name in ['KeyAlgoDSA', 'InsecureKeyAlgoDSA', 'InsecureCertAlgoDSAv01']"
+algorithm = "DSA"
+severity = "critical"
+[[rule.when]]
+condition = "name in ['KeyAlgoRSA']"
+message = "ssh-rsa signs with SHA-1, which is broken. Use rsa-sha2-256 / rsa-sha2-512 (KeyAlgoRSASHA256) or Ed25519, then plan for post-quantum SSH."
+[[rule.when]]
+condition = "name in ['InsecureHostKeyCallback']"
+title = "SSH host key verification disabled"
+algorithm = "UNKNOWN-ASYM"
+category = "HYGIENE"
+severity = "high"
+message = "ssh.InsecureHostKeyCallback accepts any server key, so a man-in-the-middle can impersonate the server. Verify host keys (knownhosts)."
+remediation = []
+[[rule.when]]
+condition = "kex matches '.'"
+title = "SSH key exchange list without a post-quantum method"
+category = "QV-KEX"
+algorithm = "ECDH"
+message = "This KeyExchanges list replaces the defaults. Add mlkem768x25519-sha256 (x/crypto 0.31+) first so SSH sessions get post-quantum protection."
+remediation = ["openssh.pq_kex"]
+[[rule.when]]
+condition = "kex matches '(?i)mlkem|sntrup'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "The SSH key exchange list includes a post-quantum method. Good."
+remediation = []
+
+[[rule]]
+id = "GO-PQ"
+title = "Post-quantum algorithm (crypto/mlkem, circl)"
+languages = ["go"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["mlkem", "mldsa", "xwing", "slhdsa"]
+patterns = ['\bmlkem\.(?P<fn>GenerateKey(?P<size>768|1024)|NewEncapsulationKey(?P<size2>768|1024)|NewDecapsulationKey(?P<size3>768|1024))\s{0,3}\(', '''"github\.com/cloudflare/circl/(?P<pkg>kem/mlkem/mlkem\d{3,4}|sign/mldsa/mldsa\d{2}|kem/xwing|sign/slhdsa)"''']
+message = "This code uses a NIST-standard post-quantum algorithm. Good."
+remediation = []
+[[rule.when]]
+condition = "size == 1024"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "size2 == 1024"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "size3 == 1024"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "pkg matches 'mldsa'"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "pkg matches 'xwing'"
+algorithm = "X-Wing"
+[[rule.when]]
+condition = "pkg matches 'slhdsa'"
+algorithm = "SLH-DSA"
+
+[[rule]]
+id = "GO-PQ-PRESTANDARD"
+title = "Pre-standard post-quantum algorithm (Kyber / Dilithium / X25519Kyber768Draft00)"
+languages = ["go"]
+category = "PQ"
+severity = "low"
+confidence = "high"
+algorithm = "Kyber-prestandard"
+keywords = ["kyber", "dilithium"]
+patterns = ['''"github\.com/cloudflare/circl/(?P<pkg>kem/kyber/kyber\d{3,4}|sign/dilithium[a-z0-9/]{0,20})"''', '\btls\.(?P<pkg>X25519Kyber768Draft00)\b']
+message = "{pkg} is a pre-standard post-quantum algorithm. Update to the FIPS 203/204 versions (ML-KEM / ML-DSA, tls.X25519MLKEM768), which are not compatible with the drafts."
+remediation = ["code.go.curve_preferences"]
+[[rule.when]]
+condition = "pkg matches 'dilithium'"
+algorithm = "Dilithium-prestandard"
+
+[[rule]]
+id = "GO-JWT"
+title = "JWT signed with an RSA or elliptic-curve algorithm (golang-jwt)"
+languages = ["go"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["signingmethod"]
+requires_any = ['''"github\.com/(?:golang-jwt/jwt|dgrijalva/jwt-go)''']
+patterns = ['\bjwt\.SigningMethod(?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512|EdDSA|None)\b']
+message = "{jwt_alg} tokens rely on classical signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg matches '^ES'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "jwt_alg in ['EdDSA']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "jwt_alg in ['None']"
+title = "JWT with the 'none' algorithm (no signature)"
+category = "WEAK"
+severity = "critical"
+algorithm = "JWT-none"
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."

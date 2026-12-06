@@ -1,0 +1,121 @@
+# Post-Quantum Checkup GitHub Action (IMPLEMENTATION_PLAN.md §8.8). Usage: docs/github-action.md
+name: Post-Quantum Checkup
+description: Post-quantum readiness check for your code (and optionally your domains), with SARIF output.
+author: Post-Quantum Checkup authors
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan for code, configs, manifests and key material. Empty to skip code.
+    required: false
+    default: "."
+  domains:
+    description: Space-separated domains to check (host, host:port or URL). Empty for code only.
+    required: false
+    default: ""
+  ssh:
+    description: Also check SSH on the domains (true/false). Only for hosts you are authorized to test.
+    required: false
+    default: "false"
+  fail-on:
+    description: Fail the step on findings at or above this severity (critical, high, medium, low, none).
+    required: false
+    default: "high"
+  formats:
+    description: Comma-separated output formats (html, json, cbom, sarif, md). json is always added.
+    required: false
+    default: "sarif,md,json"
+  out:
+    description: Output directory.
+    required: false
+    default: "pqcheckup-out"
+  exclude:
+    description: Newline-separated glob patterns to skip.
+    required: false
+    default: ""
+
+outputs:
+  sarif:
+    description: Path of the SARIF file (empty when sarif was not requested).
+    value: ${{ steps.run.outputs.sarif }}
+  grade:
+    description: Overall PQ Readiness Grade (A, B, C, D, F or ?).
+    value: ${{ steps.run.outputs.grade }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Install Post-Quantum Checkup
+      shell: bash
+      run: python -m pip install --disable-pip-version-check --quiet "$GITHUB_ACTION_PATH"
+
+    - id: run
+      name: Run Post-Quantum Checkup
+      shell: bash
+      # Inputs reach the script only as environment variables: never interpolated into it.
+      env:
+        PQCK_PATH: ${{ inputs.path }}
+        PQCK_DOMAINS: ${{ inputs.domains }}
+        PQCK_SSH: ${{ inputs.ssh }}
+        PQCK_FAIL_ON: ${{ inputs.fail-on }}
+        PQCK_FORMATS: ${{ inputs.formats }}
+        PQCK_OUT: ${{ inputs.out }}
+        PQCK_EXCLUDE: ${{ inputs.exclude }}
+      run: |
+        # bash 3.2 compatible (macOS runners); no `set -u` because of empty arrays there.
+        set -o pipefail
+
+        fail() { echo "::error title=Post-Quantum Checkup::$1"; exit 2; }
+        case "$PQCK_OUT" in ""|*$'\n'*|*$'\r'*) fail "out must be a single-line path" ;; esac
+
+        formats="$(printf '%s' "$PQCK_FORMATS" | tr -d ' \n\r')"
+        case ",$formats," in *,json,*) ;; *) formats="${formats:+$formats,}json" ;; esac
+
+        # "--opt=value" so a value starting with "-" is never read as a flag.
+        opts=("--format=$formats" "--out=$PQCK_OUT" "--fail-on=$PQCK_FAIL_ON")
+        while IFS= read -r glob; do
+          [ -n "$glob" ] && opts+=("--exclude=$glob")
+        done <<< "$PQCK_EXCLUDE"
+
+        read -r -a domains <<< "$(printf '%s' "$PQCK_DOMAINS" | tr '\n\r' '  ')"
+        if [ "${#domains[@]}" -gt 0 ]; then
+          case "$(printf '%s' "$PQCK_SSH" | tr '[:upper:]' '[:lower:]')" in
+            true|yes|1) opts+=(--ssh) ;;
+            false|no|0|"") ;;
+            *) fail "ssh must be true or false" ;;
+          esac
+          [ -n "$PQCK_PATH" ] && opts+=("--code=$PQCK_PATH")
+          cmd=(pqcheckup scan "${opts[@]}" -- "${domains[@]}")
+        elif [ -n "$PQCK_PATH" ]; then
+          cmd=(pqcheckup code "${opts[@]}" -- "$PQCK_PATH")
+        else
+          fail "set path, domains, or both"
+        fi
+
+        set +e
+        "${cmd[@]}"
+        status=$?
+
+        sarif=""
+        [ -s "$PQCK_OUT/pqcheckup-results.sarif" ] && sarif="$PQCK_OUT/pqcheckup-results.sarif"
+        grade=""
+        if [ -s "$PQCK_OUT/pqcheckup-report.json" ]; then
+          grade="$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["summary"]["overall_grade"])' "$PQCK_OUT/pqcheckup-report.json" 2>/dev/null)"
+        fi
+        case "$grade" in A|B|C|D|F|"?") ;; *) grade="" ;; esac
+
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+        echo "grade=$grade" >> "$GITHUB_OUTPUT"
+
+        if [ -s "$PQCK_OUT/pqcheckup-summary.md" ]; then
+          cat "$PQCK_OUT/pqcheckup-summary.md" >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "### Post-Quantum Checkup: grade ${grade:-unknown} (exit code $status)" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit "$status"

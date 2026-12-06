@@ -1,0 +1,548 @@
+# Python code rules (pyca/cryptography, hashlib, ssl, PyCryptodome, python-rsa, ecdsa, PyJWT,
+# python-jose, paramiko, liboqs-python). Written from the library documentation; see docs/rules.md.
+schema_version = 1
+
+[[rule]]
+id = "PY-RSA-KEYGEN"
+title = "RSA key generation (pyca/cryptography)"
+languages = ["python"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["generate_private_key"]
+requires_any = ['from\s{1,5}cryptography\.hazmat\.primitives\.asymmetric\s{1,5}import\s[^\n]{0,200}\brsa\b', 'asymmetric\.rsa\b', 'asymmetric\s{1,5}import\s{1,5}\(?[^)]{0,200}\brsa\b']
+patterns = ['\brsa\.generate_private_key\s{0,5}\((?P<args>[^)]{0,300})\)']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM for encryption or ML-DSA for signatures."
+remediation = ["code.python.pyca_pq", "code.rsa_min_size"]
+references = ["https://cryptography.io/en/latest/hazmat/primitives/asymmetric/rsa/"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "args"
+patterns = ['key_size\s{0,3}=\s{0,3}(\d{3,5})', '^\s{0,5}[^,=]{1,60},\s{0,5}(\d{3,5})\b']
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "PY-RSA-ENCRYPT"
+title = "RSA encryption (pyca/cryptography)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["oaep", "pkcs1v15"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bpadding\b', 'asymmetric\.padding\b', 'asymmetric\s{1,5}import\s{1,5}\([^)]{0,200}\bpadding\b']
+patterns = ['\.(?P<op>encrypt|decrypt)\s{0,5}\([^)]{0,200}\bpadding\.(?P<padding>OAEP|PKCS1v15)\s{0,3}\(']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem", "code.python.pyca_pq"]
+references = ["https://cryptography.io/en/latest/hazmat/primitives/asymmetric/rsa/#encryption"]
+[[rule.when]]
+condition = "padding in ['PKCS1v15']"
+message = "RSA encryption with PKCS#1 v1.5 padding is open to padding-oracle attacks today, and all RSA encryption can be decrypted later by a quantum computer. Use OAEP now and plan a move to ML-KEM."
+
+[[rule]]
+id = "PY-RSA-SIGN"
+title = "RSA signature (pyca/cryptography)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["padding.pss", "pkcs1v15"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bpadding\b', 'asymmetric\.padding\b', 'asymmetric\s{1,5}import\s{1,5}\([^)]{0,200}\bpadding\b']
+patterns = ['\.(?P<op>sign|verify)\s{0,5}\([^)]{0,200}\bpadding\.(?P<padding>PSS|PKCS1v15)\s{0,3}\(']
+message = "RSA signatures could be forged by a future quantum computer. Make the signature algorithm configurable so you can move to ML-DSA."
+remediation = ["code.python.pyca_pq"]
+references = ["https://cryptography.io/en/latest/hazmat/primitives/asymmetric/rsa/#signing"]
+
+[[rule]]
+id = "PY-EC-KEYGEN"
+title = "Elliptic-curve key generation (pyca/cryptography)"
+languages = ["python"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["generate_private_key"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bec\b', 'asymmetric\.ec\b', 'asymmetric\s{1,5}import\s{1,5}\([^)]{0,200}\bec\b']
+patterns = ['\bec\.generate_private_key\s{0,5}\(\s{0,5}(?:curve\s{0,3}=\s{0,3})?ec\.(?P<curve>SECP\d{3}[RK]1|BrainpoolP\d{3}R1|SECT\d{3}[KR]1)']
+message = "Elliptic-curve keys ({curve}) can be broken by a future quantum computer. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures)."
+remediation = ["code.python.pyca_pq"]
+references = ["https://cryptography.io/en/latest/hazmat/primitives/asymmetric/ec/"]
+[[rule.when]]
+condition = "curve in ['SECP256K1']"
+algorithm = "secp256k1"
+[[rule.when]]
+condition = "curve in ['SECP192R1', 'SECT163K1', 'SECT163R2']"
+severity = "high"
+category = "WEAK"
+message = "The {curve} curve is too small to be safe today. Use P-256 or larger now, then plan a move to ML-KEM/ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "PY-ECDSA-SIGN"
+title = "ECDSA signature (pyca/cryptography)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ec.ecdsa"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bec\b', 'asymmetric\.ec\b', 'asymmetric\s{1,5}import\s{1,5}\([^)]{0,200}\bec\b']
+patterns = ['\bec\.ECDSA\s{0,5}\(']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the signature algorithm configurable so you can move to ML-DSA."
+remediation = ["code.python.pyca_pq"]
+
+[[rule]]
+id = "PY-ECDH"
+title = "ECDH key agreement (pyca/cryptography)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["ec.ecdh"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bec\b', 'asymmetric\.ec\b', 'asymmetric\s{1,5}import\s{1,5}\([^)]{0,200}\bec\b']
+patterns = ['\.exchange\s{0,5}\(\s{0,5}ec\.ECDH\s{0,5}\(']
+message = "ECDH key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM, or hybrid X25519MLKEM768."
+remediation = ["code.kex_to_mlkem", "code.python.pyca_pq"]
+
+[[rule]]
+id = "PY-X25519"
+title = "X25519/X448 key agreement (pyca/cryptography)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+keywords = ["x25519privatekey", "x448privatekey"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bx(?:25519|448)\b', 'asymmetric\.x(?:25519|448)\b']
+patterns = ['\b(?P<alg>X25519|X448)PrivateKey\.(?:generate|from_private_bytes)\s{0,5}\(']
+message = "{alg} key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM or hybrid X25519MLKEM768."
+remediation = ["code.kex_to_mlkem", "code.python.pyca_pq"]
+[[rule.when]]
+condition = "alg in ['X448']"
+algorithm = "X448"
+
+[[rule]]
+id = "PY-ED25519"
+title = "Ed25519/Ed448 signature key (pyca/cryptography)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "Ed25519"
+keywords = ["ed25519privatekey", "ed448privatekey"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bed(?:25519|448)\b', 'asymmetric\.ed(?:25519|448)\b']
+patterns = ['\b(?P<alg>Ed25519|Ed448)PrivateKey\.(?:generate|from_private_bytes)\s{0,5}\(']
+message = "{alg} signatures could be forged by a future quantum computer. Make the signature algorithm configurable so you can move to ML-DSA."
+remediation = ["code.python.pyca_pq"]
+[[rule.when]]
+condition = "alg in ['Ed448']"
+algorithm = "Ed448"
+
+[[rule]]
+id = "PY-DH"
+title = "Finite-field Diffie-Hellman (pyca/cryptography)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "DH"
+keywords = ["generate_parameters"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bdh\b', 'asymmetric\.dh\b']
+patterns = ['\bdh\.generate_parameters\s{0,5}\((?P<args>[^)]{0,200})\)']
+message = "Diffie-Hellman key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "args"
+patterns = ['key_size\s{0,3}=\s{0,3}(\d{3,5})', '^\s{0,5}[^,=]{1,40},\s{0,5}(\d{3,5})\b']
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "DH-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM."
+remediation = ["code.replace_weak_primitive", "code.kex_to_mlkem"]
+
+[[rule]]
+id = "PY-DSA"
+title = "DSA key generation"
+languages = ["python"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DSA"
+keywords = ["dsa.generate", "dsskey"]
+requires_any = ['asymmetric\s{1,5}import\s[^\n]{0,200}\bdsa\b', 'asymmetric\.dsa\b', '\bimport\s{1,5}paramiko\b', 'Crypto(?:dome)?\.PublicKey\s{1,5}import\s[^\n]{0,100}\bDSA\b']
+patterns = ['\bdsa\.generate_private_key\s{0,5}\(', '\bDSA\.generate\s{0,5}\(', '\bparamiko\.DSSKey\b']
+message = "DSA is deprecated (FIPS 186-5 no longer allows it for new signatures) and is broken by quantum computers. Replace it with Ed25519 or ECDSA now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "PY-HASHLIB-WEAK"
+title = "Weak hash (MD5/SHA-1) via hashlib"
+languages = ["python"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["hashlib"]
+requires_any = ['\bimport\s{1,5}hashlib\b', '\bfrom\s{1,5}hashlib\s{1,5}import\b']
+patterns = ['\bhashlib\.(?P<alg>md5|sha1|md4)\s{0,5}\((?P<args>[^\n]{0,200})', '''\bhashlib\.new\s{0,5}\(\s{0,5}['"](?P<alg>md5|MD5|sha1|SHA1|md4|MD4)['"](?P<args>[^\n]{0,200})''']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use SHA-256 or SHA-3. If it is only a checksum or cache key, pass usedforsecurity=False."
+remediation = ["code.replace_weak_primitive"]
+references = ["https://docs.python.org/3/library/hashlib.html"]
+[[rule.extract]]
+name = "nonsecurity"
+type = "str"
+source = "args"
+patterns = ['usedforsecurity\s{0,3}=\s{0,3}(False)\b']
+[[rule.when]]
+condition = "alg in ['sha1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg in ['md4']"
+algorithm = "MD4"
+[[rule.when]]
+condition = "nonsecurity matches '^False$'"
+severity = "info"
+category = "SYM"
+message = "{alg} is marked usedforsecurity=False, so it is only a checksum here. No action needed."
+
+[[rule]]
+id = "PY-PYCA-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1) in pyca/cryptography"
+languages = ["python"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "SHA-1"
+keywords = ["hashes.md5", "hashes.sha1"]
+requires_any = ['primitives\s{1,5}import\s[^\n]{0,200}\bhashes\b', 'primitives\.hashes\b']
+patterns = ['\bhashes\.(?P<alg>MD5|SHA1)\s{0,5}\(']
+message = "{alg} is broken for signatures and certificates. Use SHA-256 or stronger."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['MD5']"
+algorithm = "MD5"
+
+[[rule]]
+id = "PY-WEAK-CIPHER"
+title = "Broken cipher (DES, 3DES, RC4, Blowfish)"
+languages = ["python"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "3DES"
+keywords = ["tripledes", "arc4", "blowfish", "des.new", "des3.new", "arc4.new"]
+requires_any = ['\bcryptography\.hazmat\b', '\bCrypto(?:dome)?\.Cipher\b']
+patterns = ['\balgorithms\.(?P<alg>TripleDES|ARC4|Blowfish|CAST5|IDEA)\s{0,5}\(', '\b(?P<alg>DES3|DES|ARC4|Blowfish|ARC2)\.new\s{0,5}\(']
+message = "{alg} is broken or obsolete today, independent of quantum computers. Replace it with AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['DES']"
+algorithm = "DES"
+[[rule.when]]
+condition = "alg in ['ARC4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['Blowfish', 'CAST5', 'IDEA']"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "alg in ['ARC2']"
+algorithm = "RC2"
+
+[[rule]]
+id = "PY-ECB"
+title = "ECB block-cipher mode"
+languages = ["python"]
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "AES-ECB"
+keywords = ["ecb"]
+requires_any = ['\bcryptography\.hazmat\b', '\bCrypto(?:dome)?\.Cipher\b']
+patterns = ['\bmodes\.ECB\s{0,5}\(', '\b[A-Z][A-Za-z0-9]{1,10}\.MODE_ECB\b']
+message = "ECB mode encrypts identical blocks to identical output and leaks patterns in the data. Use AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "PY-JWT-RS256"
+title = "JWT signed with an RSA algorithm (RS256/PS256 family)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rs256", "rs384", "rs512", "ps256", "ps384", "ps512"]
+requires_any = ['\bimport\s{1,5}jwt\b', '\bfrom\s{1,5}jwt\b', '\bfrom\s{1,5}jose\b', '\bjwcrypto\b', '\bauthlib\b', '\bjosepy\b']
+patterns = ['''\balgorithms?\s{0,3}=\s{0,3}\[?\s{0,3}['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512)['"]''', '''['"]alg['"]\s{0,3}:\s{0,3}['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512)['"]''']
+message = "{jwt_alg} tokens rely on RSA signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+references = ["https://pyjwt.readthedocs.io/en/stable/algorithms.html"]
+
+[[rule]]
+id = "PY-JWT-ES256"
+title = "JWT signed with an elliptic-curve algorithm (ES256/EdDSA family)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["es256", "es384", "es512", "eddsa"]
+requires_any = ['\bimport\s{1,5}jwt\b', '\bfrom\s{1,5}jwt\b', '\bfrom\s{1,5}jose\b', '\bjwcrypto\b', '\bauthlib\b', '\bjosepy\b']
+patterns = ['''\balgorithms?\s{0,3}=\s{0,3}\[?\s{0,3}['"](?P<jwt_alg>ES256K|ES256|ES384|ES512|EdDSA)['"]''', '''['"]alg['"]\s{0,3}:\s{0,3}['"](?P<jwt_alg>ES256K|ES256|ES384|ES512|EdDSA)['"]''']
+message = "{jwt_alg} tokens rely on elliptic-curve signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg in ['EdDSA']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "jwt_alg in ['ES256K']"
+algorithm = "secp256k1"
+
+[[rule]]
+id = "PY-JWT-NONE"
+title = "JWT with the 'none' algorithm (no signature)"
+languages = ["python"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "JWT-none"
+keywords = ["none"]
+requires_any = ['\bimport\s{1,5}jwt\b', '\bfrom\s{1,5}jwt\b', '\bfrom\s{1,5}jose\b', '\bauthlib\b']
+patterns = ['''\balgorithms?\s{0,3}=\s{0,3}\[?\s{0,3}['"](?i:none)['"]''']
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."
+remediation = ["code.jwt.alg_agility"]
+
+[[rule]]
+id = "PY-SSL-LEGACY"
+title = "Legacy TLS/SSL version enabled (ssl module)"
+languages = ["python"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["protocol_", "tlsversion"]
+requires_any = ['\bimport\s{1,5}ssl\b', '\bfrom\s{1,5}ssl\s{1,5}import\b']
+patterns = ['\bPROTOCOL_(?P<proto>SSLv2|SSLv3|TLSv1|TLSv1_1)\b', '\bminimum_version\s{0,3}=\s{0,3}(?:ssl\.)?TLSVersion\.(?P<proto>SSLv3|TLSv1|TLSv1_1)\b']
+message = "{proto} is obsolete and has known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions", "code.python.ssl_groups"]
+[[rule.when]]
+condition = "proto in ['SSLv2', 'SSLv3']"
+algorithm = "SSLv3"
+[[rule.when]]
+condition = "proto in ['TLSv1_1']"
+algorithm = "TLS1.1"
+severity = "high"
+
+[[rule]]
+id = "PY-SSL-GROUPS"
+title = "TLS key-exchange groups pinned (ssl module)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["set_ecdh_curve", "set_groups"]
+requires_any = ['\bimport\s{1,5}ssl\b', '\bfrom\s{1,5}ssl\s{1,5}import\b']
+patterns = ['''\.(?P<call>set_ecdh_curve|set_groups)\s{0,5}\(\s{0,5}['"](?P<groups>[A-Za-z0-9:_ ,/*?-]{1,200})['"]''']
+message = "This call replaces the default TLS group list with classical-only groups ({groups}), which removes hybrid post-quantum key exchange. Remove it, or include X25519MLKEM768."
+remediation = ["code.python.ssl_groups"]
+[[rule.when]]
+condition = "groups matches '(?i)mlkem'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "The TLS group list includes a hybrid post-quantum group ({groups})."
+
+[[rule]]
+id = "PY-PYCRYPTODOME-RSA"
+title = "RSA key generation or import (PyCryptodome)"
+languages = ["python"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa.generate", "rsa.import_key", "rsa.importkey"]
+requires_any = ['\bfrom\s{1,5}Crypto(?:dome)?\.PublicKey\s{1,5}import\s[^\n]{0,100}\bRSA\b']
+patterns = ['\bRSA\.generate\s{0,5}\(\s{0,5}(?:bits\s{0,3}=\s{0,3})?(?P<key_size>\d{3,5})', '\bRSA\.(?:import_key|importKey)\s{0,5}\(']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM for encryption or ML-DSA for signatures."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+references = ["https://pycryptodome.readthedocs.io/en/latest/src/public_key/rsa.html"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "PY-PYCRYPTODOME-RSA-ENCRYPT"
+title = "RSA encryption (PyCryptodome PKCS1_OAEP / PKCS1_v1_5)"
+languages = ["python"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["pkcs1_oaep", "pkcs1_v1_5"]
+requires_any = ['\bfrom\s{1,5}Crypto(?:dome)?\.Cipher\s{1,5}import\s[^\n]{0,100}\bPKCS1_']
+patterns = ['\b(?P<scheme>PKCS1_OAEP|PKCS1_v1_5)\.new\s{0,5}\(']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem"]
+
+[[rule]]
+id = "PY-PYCRYPTODOME-ECC"
+title = "Elliptic-curve key generation (PyCryptodome)"
+languages = ["python"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ecc.generate"]
+requires_any = ['\bfrom\s{1,5}Crypto(?:dome)?\.PublicKey\s{1,5}import\s[^\n]{0,100}\bECC\b']
+patterns = ['''\bECC\.generate\s{0,5}\(\s{0,5}curve\s{0,3}=\s{0,3}['"](?P<curve>[A-Za-z0-9-]{1,20})['"]''']
+message = "Elliptic-curve keys ({curve}) can be broken by a future quantum computer. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "curve matches '(?i)^ed(?:25519|448)$'"
+category = "QV-SIG"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "PY-RSA-PKG"
+title = "RSA key generation (python-rsa)"
+languages = ["python"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["newkeys"]
+requires_any = ['(?m)^\s{0,8}import\s{1,5}rsa\b']
+patterns = ['\brsa\.newkeys\s{0,5}\(\s{0,5}(?:nbits\s{0,3}=\s{0,3})?(?P<key_size>\d{3,5})']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). python-rsa only supports PKCS#1 v1.5; plan a move to ML-KEM or ML-DSA."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "PY-ECDSA-PKG"
+title = "ECDSA key generation (python-ecdsa)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["signingkey.generate"]
+requires_any = ['\bfrom\s{1,5}ecdsa\s{1,5}import\b', '\bimport\s{1,5}ecdsa\b']
+patterns = ['\bSigningKey\.generate\s{0,5}\(\s{0,5}(?:curve\s{0,3}=\s{0,3})?(?:ecdsa\.)?(?P<curve>NIST\d{3}p|SECP256k1|Ed25519|Ed448|BRAINPOOLP\d{3}r1)?']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the signature algorithm configurable so you can move to ML-DSA."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "curve in ['SECP256k1']"
+algorithm = "secp256k1"
+[[rule.when]]
+condition = "curve in ['Ed25519', 'Ed448']"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "PY-PARAMIKO-KEY"
+title = "SSH key generation or loading (paramiko)"
+languages = ["python"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsakey", "ecdsakey", "ed25519key"]
+requires_any = ['\bimport\s{1,5}paramiko\b', '\bfrom\s{1,5}paramiko\b']
+patterns = ['\b(?:paramiko\.)?(?P<kt>RSAKey|ECDSAKey|Ed25519Key)\.(?:generate|from_private_key_file|from_private_key)\s{0,5}\((?P<args>[^)]{0,200})\)']
+message = "This SSH key ({kt}) uses a classical signature algorithm that a future quantum computer could forge. Track it and plan for post-quantum SSH keys."
+remediation = ["openssh.pq_kex"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "args"
+patterns = ['bits\s{0,3}=\s{0,3}(\d{3,5})']
+[[rule.when]]
+condition = "kt in ['ECDSAKey']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "kt in ['Ed25519Key']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now."
+remediation = ["code.rsa_min_size"]
+
+[[rule]]
+id = "PY-PQ-MLKEM"
+title = "ML-KEM (post-quantum key encapsulation)"
+languages = ["python"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["mlkem", "ml-kem"]
+patterns = ['\bmlkem\.MLKEM(?P<size>512|768|1024)Private(?:Key)?\b', '''\boqs\.KeyEncapsulation\s{0,5}\(\s{0,5}['"]ML-KEM-(?P<size>512|768|1024)['"]''']
+message = "ML-KEM-{size} is a NIST-standard post-quantum key encapsulation (FIPS 203). Good."
+remediation = []
+[[rule.when]]
+condition = "size == 512"
+algorithm = "ML-KEM-512"
+[[rule.when]]
+condition = "size == 1024"
+algorithm = "ML-KEM-1024"
+
+[[rule]]
+id = "PY-PQ-MLDSA"
+title = "ML-DSA / SLH-DSA (post-quantum signatures)"
+languages = ["python"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-DSA-65"
+keywords = ["mldsa", "ml-dsa", "slh-dsa"]
+patterns = ['\bmldsa\.MLDSA(?P<size>44|65|87)Private(?:Key)?\b', '''\boqs\.Signature\s{0,5}\(\s{0,5}['"](?P<name>ML-DSA-(?P<size>44|65|87)|SLH-DSA-[A-Za-z0-9-]{1,30})['"]''']
+message = "This code uses a NIST-standard post-quantum signature (FIPS 204/205). Good."
+remediation = []
+[[rule.when]]
+condition = "size == 44"
+algorithm = "ML-DSA-44"
+[[rule.when]]
+condition = "size == 87"
+algorithm = "ML-DSA-87"
+[[rule.when]]
+condition = "name matches '^SLH-DSA'"
+algorithm = "SLH-DSA"
+
+[[rule]]
+id = "PY-PQ-PRESTANDARD"
+title = "Pre-standard post-quantum algorithm (Kyber/Dilithium/SPHINCS+)"
+languages = ["python"]
+category = "PQ"
+severity = "low"
+confidence = "high"
+algorithm = "Kyber-prestandard"
+keywords = ["kyber", "dilithium", "sphincs"]
+patterns = ['''\boqs\.(?:KeyEncapsulation|Signature)\s{0,5}\(\s{0,5}['"](?P<name>Kyber\d{3,4}|Dilithium\d|SPHINCS\+?-[A-Za-z0-9+-]{1,30})['"]''', '\b(?:from|import)\s{1,5}(?P<name>kyber_py|dilithium_py|pqcrypto\.kem\.kyber\d{3,4}|pqcrypto\.sign\.dilithium\d)\b']
+message = "{name} is a pre-standard version of a post-quantum algorithm. Update to the FIPS 203/204 names (ML-KEM / ML-DSA), which are not compatible with the drafts."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "name matches '(?i)dilithium'"
+algorithm = "Dilithium-prestandard"
+[[rule.when]]
+condition = "name matches '(?i)sphincs'"
+algorithm = "SPHINCS+-prestandard"
+message = "{name} is a pre-standard version of a post-quantum algorithm. Update to the FIPS 205 name (SLH-DSA), which is not compatible with the drafts."

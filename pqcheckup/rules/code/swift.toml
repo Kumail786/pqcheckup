@@ -1,0 +1,205 @@
+# Swift / iOS / macOS rules (CryptoKit, Security.framework SecKey, CommonCrypto from Swift,
+# Network.framework TLS). Written from Apple's developer documentation.
+schema_version = 1
+
+[[rule]]
+id = "SW-CRYPTOKIT-SIGN"
+title = "Classical signature key (CryptoKit P256/P384/P521/Curve25519 Signing)"
+languages = ["swift"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["signing.privatekey", "secureenclave.p256.signing"]
+patterns = ['\b(?:SecureEnclave\.)?(?P<curve>P256|P384|P521|Curve25519)\.Signing\.PrivateKey\s{0,3}\(']
+message = "{curve} signatures could be forged by a future quantum computer. On iOS 26 / macOS 26 use MLDSA65 or MLDSA87 from CryptoKit."
+remediation = ["code.swift.cryptokit_pq"]
+references = ["https://developer.apple.com/documentation/cryptokit"]
+[[rule.when]]
+condition = "curve in ['Curve25519']"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "SW-CRYPTOKIT-KEX"
+title = "Classical key agreement (CryptoKit P256/P384/P521/Curve25519 KeyAgreement)"
+languages = ["swift"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["keyagreement.privatekey", "sharedsecretfromkeyagreement"]
+patterns = ['\b(?:SecureEnclave\.)?(?P<curve>P256|P384|P521|Curve25519)\.KeyAgreement\.PrivateKey\s{0,3}\(']
+message = "{curve} key agreement protects data that can be recorded today and decrypted later by a quantum computer. On iOS 26 / macOS 26 use MLKEM768 or X-Wing from CryptoKit."
+remediation = ["code.swift.cryptokit_pq", "code.kex_to_mlkem"]
+[[rule.when]]
+condition = "curve in ['Curve25519']"
+algorithm = "X25519"
+
+[[rule]]
+id = "SW-HPKE-CLASSICAL"
+title = "HPKE with a classical ciphersuite (CryptoKit)"
+languages = ["swift"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["hpke.ciphersuite"]
+patterns = ['\bHPKE\.Ciphersuite\.(?P<suite>P256_SHA256_AES_GCM_256|P384_SHA384_AES_GCM_256|P521_SHA512_AES_GCM_256|Curve25519_SHA256_ChachaPoly|XWingMLKEM768X25519_SHA256_AES_GCM_256)\b']
+message = "HPKE with {suite} relies on classical key agreement that a future quantum computer can break. On iOS 26 / macOS 26 use the X-Wing (ML-KEM-768 + X25519) ciphersuite."
+remediation = ["code.swift.cryptokit_pq"]
+[[rule.when]]
+condition = "suite matches '^Curve25519'"
+algorithm = "X25519"
+[[rule.when]]
+condition = "suite matches '^XWing'"
+category = "PQ"
+severity = "info"
+algorithm = "X-Wing"
+message = "HPKE uses the hybrid post-quantum X-Wing ciphersuite. Good."
+remediation = []
+
+[[rule]]
+id = "SW-SECKEY"
+title = "RSA / EC key generation (Security.framework SecKeyCreateRandomKey)"
+languages = ["swift"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["ksecattrkeytype"]
+patterns = ['\bkSecAttrKeyType(?P<kt>RSA|ECSECPrimeRandom|EC)\b(?P<tail>[^\n]{0,200}(?:\n[^\n]{0,200}){0,6})']
+message = "This Keychain key ({kt}) can be broken by a future quantum computer. Track it, and plan for CryptoKit ML-KEM / ML-DSA (iOS 26+)."
+remediation = ["code.swift.cryptokit_pq", "code.rsa_min_size"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "tail"
+patterns = ['kSecAttrKeySizeInBits\s{0,3}(?:as\s{1,3}String\s{0,3})?\s{0,3}:\s{0,3}(\d{3,5})\b']
+[[rule.when]]
+condition = "kt in ['ECSECPrimeRandom', 'EC']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "A {key_size}-bit key is too small to be safe even today. Use at least 2048 bits for RSA now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "SW-SECKEY-ALGO"
+title = "RSA / ECDSA / ECDH operation (SecKeyAlgorithm)"
+languages = ["swift"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["seckeyalgorithm", ".rsa", ".ecdsa", ".ecdh"]
+patterns = ['\bSecKeyAlgorithm\.(?P<alg>rsa[A-Za-z0-9]{2,60}|ecdsa[A-Za-z0-9]{2,60}|ecdh[A-Za-z0-9]{2,60}|eciesEncryption[A-Za-z0-9]{2,60})\b', '\bkSecKeyAlgorithm(?P<alg>RSA[A-Za-z0-9]{2,60}|ECDSA[A-Za-z0-9]{2,60}|ECDH[A-Za-z0-9]{2,60}|ECIES[A-Za-z0-9]{2,60})\b', '(?<![A-Za-z0-9_)\]])\.(?P<alg>rsa(?:Signature|Encryption)[A-Za-z0-9]{2,60}|ecdsaSignature[A-Za-z0-9]{2,60}|ecdhKeyExchange[A-Za-z0-9]{2,60}|eciesEncryption[A-Za-z0-9]{2,60})\b']
+message = "The SecKey algorithm {alg} relies on classical cryptography that a future quantum computer can break. Plan a move to CryptoKit ML-KEM / ML-DSA (iOS 26+)."
+remediation = ["code.swift.cryptokit_pq"]
+[[rule.when]]
+condition = "alg matches '(?i)^rsaEncryption'"
+category = "QV-KEX"
+severity = "high"
+[[rule.when]]
+condition = "alg matches '(?i)^ecdsa'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "alg matches '(?i)^(?:ecdh|ecies)'"
+category = "QV-KEX"
+severity = "high"
+algorithm = "ECDH"
+[[rule.when]]
+condition = "alg matches '(?i)(?:SHA1|MD5)$|SHA1(?:AES|$)|Raw$'"
+category = "WEAK"
+severity = "high"
+message = "The SecKey algorithm {alg} uses SHA-1 or no padding, which is weak today. Use a SHA-256 variant, then plan a move to ML-DSA / ML-KEM."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "SW-WEAK-HASH"
+title = "Weak hash (Insecure.MD5 / Insecure.SHA1 / CC_MD5)"
+languages = ["swift"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["insecure.md5", "insecure.sha1", "cc_md5", "cc_sha1"]
+patterns = ['\bInsecure\.(?P<alg>MD5|SHA1)\b', '\bCC_(?P<alg>MD5|SHA1)\s{0,3}\(']
+message = "{alg} is broken for security use. CryptoKit puts it under 'Insecure' for a reason: use SHA256 unless this is only a checksum."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['SHA1']"
+algorithm = "SHA-1"
+
+[[rule]]
+id = "SW-WEAK-CIPHER"
+title = "Broken cipher or ECB mode (CommonCrypto from Swift)"
+languages = ["swift"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["kccalgorithm", "kccoptionecbmode"]
+patterns = ['\bkCCAlgorithm(?P<alg>DES|3DES|RC4|RC2|Blowfish|CAST)\b', '\b(?P<ecb>kCCOptionECBMode)\b']
+message = "This CommonCrypto cipher is broken or obsolete today. Use CryptoKit AES.GCM or ChaChaPoly."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['3DES']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['RC4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['RC2']"
+algorithm = "RC2"
+[[rule.when]]
+condition = "alg in ['Blowfish', 'CAST']"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "ecb matches '.'"
+algorithm = "AES-ECB"
+severity = "high"
+message = "ECB mode leaks patterns in the encrypted data. Use CryptoKit AES.GCM."
+
+[[rule]]
+id = "SW-TLS-LEGACY"
+title = "Legacy TLS version allowed (URLSession / Network.framework)"
+languages = ["swift"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["tlsminimumsupportedprotocolversion", "sec_protocol_options_set_min_tls_protocol_version", "nstlsminimumsupportedprotocol"]
+patterns = ['\b(?:tlsMinimumSupportedProtocolVersion\s{0,3}=\s{0,3}|sec_protocol_options_set_min_tls_protocol_version\s{0,3}\([^,]{1,60},\s{0,3})\.(?P<ver>TLSv10|TLSv11)\b']
+message = "{ver} allows an obsolete protocol version with known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange, on by default in iOS 26)."
+remediation = ["tls.disable_legacy_versions"]
+[[rule.when]]
+condition = "ver in ['TLSv11']"
+algorithm = "TLS1.1"
+severity = "high"
+
+[[rule]]
+id = "SW-PQ"
+title = "Post-quantum algorithm (CryptoKit MLKEM / MLDSA / X-Wing)"
+languages = ["swift"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["mlkem", "mldsa", "xwing"]
+patterns = ['\b(?:SecureEnclave\.)?(?P<name>MLKEM768|MLKEM1024|MLDSA65|MLDSA87|XWingMLKEM768X25519)\.PrivateKey\b']
+message = "This code uses a NIST-standard post-quantum algorithm ({name}). Good."
+remediation = []
+[[rule.when]]
+condition = "name in ['MLKEM1024']"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "name in ['MLDSA65']"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "name in ['MLDSA87']"
+algorithm = "ML-DSA-87"
+[[rule.when]]
+condition = "name matches '^XWing'"
+algorithm = "X-Wing"

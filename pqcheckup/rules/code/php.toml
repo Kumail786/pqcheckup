@@ -1,0 +1,259 @@
+# PHP rules (ext/openssl, hash, mcrypt, phpseclib, firebase/php-jwt, lcobucci/jwt, sodium).
+# Written from the PHP manual and library documentation.
+schema_version = 1
+
+[[rule]]
+id = "PHP-OPENSSL-PKEY-NEW"
+title = "Key generation (openssl_pkey_new)"
+languages = ["php"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["openssl_pkey_new"]
+patterns = ['\bopenssl_pkey_new\s{0,3}\((?P<opts>[^;]{0,400})']
+message = "openssl_pkey_new creates an RSA or elliptic-curve key that a future quantum computer can break. Plan a move to ML-KEM / ML-DSA."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+references = ["https://www.php.net/manual/en/function.openssl-pkey-new.php"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "opts"
+patterns = ['''['"]private_key_bits['"]\s{0,3}=>\s{0,3}(\d{3,5})''']
+[[rule.extract]]
+name = "key_type"
+type = "str"
+source = "opts"
+patterns = ['OPENSSL_KEYTYPE_([A-Z]{2,5})']
+[[rule.when]]
+condition = "key_type in ['EC']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "key_type in ['DH']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+[[rule.when]]
+condition = "key_type in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use EC keys now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "PHP-OPENSSL-ENCRYPT"
+title = "RSA encryption (openssl_public_encrypt / openssl_seal)"
+languages = ["php"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["openssl_public_encrypt", "openssl_private_decrypt", "openssl_seal", "openssl_open"]
+patterns = ['\b(?P<fn>openssl_public_encrypt|openssl_private_decrypt|openssl_seal|openssl_open)\s{0,3}\((?P<args>[^;]{0,300})']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem"]
+[[rule.extract]]
+name = "padding"
+type = "str"
+source = "args"
+patterns = ['\b(OPENSSL_NO_PADDING)\b']
+[[rule.when]]
+condition = "padding in ['OPENSSL_NO_PADDING']"
+category = "WEAK"
+severity = "critical"
+message = "RSA without padding is insecure today, before any quantum computer. Use OAEP, then plan a move to ML-KEM."
+remediation = ["code.replace_weak_primitive", "code.kex_to_mlkem"]
+
+[[rule]]
+id = "PHP-OPENSSL-SIGN"
+title = "Signature (openssl_sign / openssl_verify)"
+languages = ["php"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["openssl_sign", "openssl_verify"]
+patterns = ['\bopenssl_(?:sign|verify)\s{0,3}\((?P<args>[^;]{0,300})']
+message = "RSA/ECDSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA."
+remediation = ["code.jwt.alg_agility"]
+[[rule.extract]]
+name = "hash"
+type = "str"
+source = "args"
+patterns = ['OPENSSL_ALGO_([A-Z0-9]{2,8})', '''['"](md5|sha1)['"]''']
+[[rule.when]]
+condition = "hash in ['MD5', 'SHA1', 'MD4']"
+category = "WEAK"
+severity = "critical"
+message = "Signatures over {hash} can be forged today because the hash is broken. Use OPENSSL_ALGO_SHA256 or stronger."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "PHP-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1)"
+languages = ["php"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5", "sha1"]
+patterns = ['(?<![\w$>:])(?P<alg>md5|sha1|md5_file|sha1_file)\s{0,3}\(', '''\bhash(?:_init|_file|_hmac)?\s{0,3}\(\s{0,3}['"](?P<alg>md5|sha1|md4)['"]''']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use hash('sha256') or password_hash; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg matches '^sha1'"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg in ['md4']"
+algorithm = "MD4"
+
+[[rule]]
+id = "PHP-WEAK-CIPHER"
+title = "Broken cipher or ECB mode (openssl_encrypt / mcrypt)"
+languages = ["php"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["openssl_encrypt", "openssl_decrypt", "mcrypt_"]
+patterns = ['''\bopenssl_(?:encrypt|decrypt)\s{0,3}\([^,]{1,100},\s{0,3}['"](?P<cipher>(?i:des[a-z0-9-]{0,20}|rc4[a-z0-9-]{0,10}|rc2[a-z0-9-]{0,10}|bf[a-z0-9-]{0,10}|aes-\d{3}-ecb))['"]''', '\b(?P<mcrypt>mcrypt_encrypt|mcrypt_decrypt|mcrypt_module_open)\s{0,3}\(']
+message = "The {cipher} cipher is broken or obsolete today. Use aes-256-gcm or sodium_crypto_aead_xchacha20poly1305_ietf_encrypt."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "cipher matches '(?i)^des-ede'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "cipher matches '(?i)^rc4'"
+algorithm = "RC4"
+[[rule.when]]
+condition = "cipher matches '(?i)^rc2'"
+algorithm = "RC2"
+[[rule.when]]
+condition = "cipher matches '(?i)^bf'"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "cipher matches '(?i)ecb$'"
+algorithm = "AES-ECB"
+severity = "high"
+message = "ECB mode ({cipher}) leaks patterns in the encrypted data. Use aes-256-gcm."
+[[rule.when]]
+condition = "mcrypt matches '.'"
+title = "Deprecated mcrypt extension"
+algorithm = "DES"
+severity = "high"
+message = "The mcrypt extension was removed in PHP 7.2 and mostly offers broken ciphers. Use openssl_encrypt with aes-256-gcm or libsodium."
+
+[[rule]]
+id = "PHP-PHPSECLIB"
+title = "RSA / EC keys (phpseclib)"
+languages = ["php"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["phpseclib", "rsa::createkey", "ec::createkey", "crypt_rsa"]
+patterns = ['''\b(?P<cls>RSA|EC|DSA|DH)::createKey\s{0,3}\(\s{0,3}(?:(?P<key_size>\d{3,5})|['"](?P<curve>[A-Za-z0-9]{3,20})['"])?''', '\bnew\s{1,3}Crypt_RSA\s{0,3}\(']
+message = "phpseclib {cls} keys can be broken by a future quantum computer. Plan a move to ML-KEM / ML-DSA."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+[[rule.when]]
+condition = "cls in ['EC']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "curve in ['Ed25519', 'ed25519']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "cls in ['DH']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+[[rule.when]]
+condition = "cls in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use EC keys now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "PHP-JWT"
+title = "JWT signed with an RSA or elliptic-curve algorithm (firebase/php-jwt, lcobucci/jwt)"
+languages = ["php"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["jwt", "rs256", "es256", "eddsa", "signer\\rsa", "signer\\ecdsa"]
+requires_any = ['\bFirebase\\JWT\b', '\bLcobucci\\JWT\b', '\bJWT::(?:encode|decode)\b', '\bnew\s{1,3}Key\s{0,3}\(']
+patterns = ['''\bJWT::encode\s{0,3}\([^;]{0,300}?['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256K|ES256|ES384|ES512|EdDSA|none)['"]''', '''\bnew\s{1,3}Key\s{0,3}\([^;]{0,200}?['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256K|ES256|ES384|ES512|EdDSA)['"]''', '\bSigner\\(?P<family>Rsa|Ecdsa|Eddsa)\\(?P<jwt_alg>Sha256|Sha384|Sha512)\b', '\bnew\s{1,3}(?P<family>Rsa|Ecdsa|Eddsa)\\?(?P<jwt_alg>Sha256|Sha384|Sha512)?\s{0,3}\(']
+message = "{jwt_alg} tokens rely on classical signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg matches '^ES'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "family in ['Ecdsa']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "jwt_alg in ['EdDSA']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "family in ['Eddsa']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "jwt_alg in ['none']"
+title = "JWT with the 'none' algorithm (no signature)"
+category = "WEAK"
+severity = "critical"
+algorithm = "JWT-none"
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."
+
+[[rule]]
+id = "PHP-SODIUM"
+title = "Curve25519 key exchange or Ed25519 signature (libsodium)"
+languages = ["php"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+keywords = ["sodium_crypto_"]
+patterns = ['\b(?P<fn>sodium_crypto_box_keypair|sodium_crypto_box_seal|sodium_crypto_kx_keypair|sodium_crypto_scalarmult|sodium_crypto_sign_keypair|sodium_crypto_sign_detached)\s{0,3}\(']
+message = "{fn} uses Curve25519, which a future quantum computer can break. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "fn matches 'sign'"
+category = "QV-SIG"
+severity = "medium"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "PHP-TLS-LEGACY"
+title = "Legacy TLS/SSL version enabled (stream context)"
+languages = ["php"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["stream_crypto_method", "curl_sslversion"]
+patterns = ['\bSTREAM_CRYPTO_METHOD_(?P<proto>SSLv2|SSLv3|SSLv23|TLSv1_0|TLSv1_1)_(?:CLIENT|SERVER)\b', '\bCURL_SSLVERSION_(?P<proto>SSLv2|SSLv3|TLSv1_0|TLSv1_1)\b']
+message = "{proto} is an obsolete protocol version with known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+[[rule.when]]
+condition = "proto in ['TLSv1_1']"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "proto matches '^SSL'"
+algorithm = "SSLv3"

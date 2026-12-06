@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Get a full post-quantum readiness audit · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Get a full audit</h1>
+  <p class="lede">The free check covers one website. A full audit covers up to 10 of your hosts and one code repository.</p>
+  <p class="lede">You get a written report, a cryptographic inventory (CBOM) and a call to walk your team through the fixes.</p>
+</section>
+
+<form class="card" method="post" action="/audit">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="scan_id" value="{{ form.scan_id }}">
+  {% if errors %}
+  <div class="alert alert-error" role="alert">
+    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <div class="field-row">
+    <div class="field grow">
+      <label for="name">Your name</label>
+      <input id="name" name="name" type="text" autocomplete="name" maxlength="200" required value="{{ form.name }}">
+    </div>
+    <div class="field grow">
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required value="{{ form.email }}">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field grow">
+      <label for="company">Company <span class="muted">(optional)</span></label>
+      <input id="company" name="company" type="text" autocomplete="organization" maxlength="200" value="{{ form.company }}">
+    </div>
+    <div class="field grow">
+      <label for="role">Your role <span class="muted">(optional)</span></label>
+      <input id="role" name="role" type="text" autocomplete="organization-title" maxlength="200" value="{{ form.role }}">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field grow">
+      <label for="country">Country <span class="muted">(optional)</span></label>
+      <select id="country" name="country">
+        <option value="">Choose…</option>
+        {% for code, label in countries %}<option value="{{ code }}"{% if code == form.country %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field grow">
+      <label for="budget">Budget for this work <span class="muted">(optional)</span></label>
+      <select id="budget" name="budget">
+        <option value="">Choose…</option>
+        {% for code, label in budgets %}<option value="{{ code }}"{% if code == form.budget %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label for="domains">Domains to cover <span class="muted">(optional, up to 500 characters)</span></label>
+    <input id="domains" name="domains" type="text" maxlength="500" value="{{ form.domains }}" placeholder="example.com, api.example.com">
+  </div>
+  <fieldset class="field plain">
+    <legend>Rules you need to meet <span class="muted">(optional)</span></legend>
+    {% for s in situations %}
+    <label class="check"><input type="checkbox" name="frameworks" value="{{ s.key }}"{% if s.key in form.frameworks %} checked{% endif %}> <span><strong>{{ s.label }}</strong> <span class="muted">{{ s.hint }}</span></span></label>
+    {% endfor %}
+  </fieldset>
+  <div class="field">
+    <label for="message">Anything else? <span class="muted">(optional)</span></label>
+    <textarea id="message" name="message" rows="4" maxlength="2000">{{ form.message }}</textarea>
+  </div>
+  <div class="hp" aria-hidden="true">
+    <label for="website">Leave this field empty</label>
+    <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+  </div>
+  <label class="check consent"><input type="checkbox" name="consent" value="on" required{% if form.consent %} checked{% endif %}> <span>You may contact me about a Post-Quantum Checkup audit. My details are kept until I ask you to delete them (<a href="/privacy">privacy</a>).</span></label>
+  <button class="btn btn-primary btn-wide" type="submit">Request an audit</button>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Thank you · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="card thanks">
+  <h1>Thank you</h1>
+  <p>We have your request and will reply by email.</p>
+  {% if site.audit_checkout_url %}
+  <p>Ready to book now? You can pay for the audit securely through our payment provider. We start within 2 business days of payment.</p>
+  <p><a class="btn btn-primary" href="{{ site.audit_checkout_url }}" rel="noopener noreferrer">Book and pay for the audit</a></p>
+  {% endif %}
+  <p>Meanwhile, you can <a href="/">check another website</a> or read <a href="/about">how the grade works</a>.</p>
+</section>
+{% endblock %}

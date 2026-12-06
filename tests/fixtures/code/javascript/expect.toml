@@ -1,0 +1,216 @@
+# Expected findings for tests/fixtures/code/javascript (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_jwt.ts"
+line = 4
+rule = "JS-JWT-RS256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.ts"
+line = 5
+rule = "JS-JWT-ES256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.ts"
+line = 6
+rule = "JS-JWT-RS256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.ts"
+line = 7
+rule = "JS-JWT-ES256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.ts"
+line = 8
+rule = "JS-JWT-NONE"
+severity = "critical"
+
+[[expect]]
+file = "tp_libs.js"
+line = 7
+rule = "JS-FORGE-RSA"
+severity = "critical"
+
+[[expect]]
+file = "tp_libs.js"
+line = 8
+rule = "JS-FORGE-RSA"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.js"
+line = 9
+rule = "JS-CURVE-LIBS"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.js"
+line = 10
+rule = "JS-CURVE-LIBS"
+severity = "high"
+
+[[expect]]
+file = "tp_libs.js"
+line = 11
+rule = "JS-WEB3-SECP256K1"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.js"
+line = 13
+rule = "JS-WEBCRYPTO"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 4
+rule = "JS-NODE-RSA-KEYGEN"
+severity = "critical"
+
+[[expect]]
+file = "tp_node.js"
+line = 5
+rule = "JS-NODE-RSA-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_node.js"
+line = 6
+rule = "JS-NODE-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_node.js"
+line = 7
+rule = "JS-NODE-KEYGEN"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 8
+rule = "JS-NODE-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 9
+rule = "JS-NODE-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 9
+rule = "JS-RSA-NO-PADDING"
+severity = "critical"
+
+[[expect]]
+file = "tp_node.js"
+line = 10
+rule = "JS-NODE-ECDH"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 11
+rule = "JS-NODE-DH"
+severity = "critical"
+
+[[expect]]
+file = "tp_node.js"
+line = 12
+rule = "JS-NODE-SIGN"
+severity = "medium"
+
+[[expect]]
+file = "tp_node.js"
+line = 13
+rule = "JS-NODE-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_node.js"
+line = 14
+rule = "JS-NODE-WEAK-HMAC"
+severity = "low"
+
+[[expect]]
+file = "tp_node.js"
+line = 15
+rule = "JS-NODE-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_node.js"
+line = 16
+rule = "JS-NODE-ECB"
+severity = "high"
+
+[[expect]]
+file = "tp_node.js"
+line = 17
+rule = "JS-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_node.js"
+line = 17
+rule = "JS-TLS-ECDH-CURVE"
+severity = "high"
+
+[[expect]]
+file = "tp_pq.mjs"
+line = 1
+rule = "JS-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.mjs"
+line = 2
+rule = "JS-PQ-PRESTANDARD"
+severity = "low"
+
+[[expect]]
+file = "tp_pq.mjs"
+line = 4
+rule = "JS-PQ"
+severity = "info"
+
+[[negative]]
+file = "tn_comments.js"
+case = "line comment createHash md5"
+
+[[negative]]
+file = "tn_comments.js"
+case = "block comment RSA-1024 keygen"
+
+[[negative]]
+file = "tn_comments.js"
+case = "JSDoc with jwt RS256 and des-ede3-cbc"
+
+[[negative]]
+file = "tn_comments.js"
+case = "URL string with //"
+
+[[negative]]
+file = "tn_safe.js"
+case = "sha256, aes-256-gcm, minVersion TLSv1.2, ecdhCurve auto"
+
+[[negative]]
+file = "tn_safe.js"
+case = "DES in a description string"
+
+[[negative]]
+file = "tn_safe.js"
+case = "RSA/ECB/OAEP transform string"
+
+[[negative]]
+file = "tn_lookalike.ts"
+case = "createHashKey method and algorithm from env"

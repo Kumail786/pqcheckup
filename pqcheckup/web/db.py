@@ -1,0 +1,467 @@
+"""SQLite storage for the web app (IMPLEMENTATION_PLAN.md §8.4).
+
+* WAL journal, ``busy_timeout=5000`` and one short-lived connection per operation, so worker
+  threads and request handlers never share a connection.
+* Migrations are ``CREATE TABLE IF NOT EXISTS`` statements tracked in ``schema_version``.
+* Text timestamps are ISO-8601 UTC strings ending in ``Z`` (they sort lexicographically);
+  ``rate_events.ts`` is a Unix time in seconds.
+* Raw client IPs and lead data are never logged from here. ``requester_hash`` holds a keyed HMAC.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pqcheckup.models import utc_timestamp
+
+__all__ = ["Database", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
+
+SCHEMA_VERSION = 1
+
+_MIGRATIONS: dict[int, tuple[str, ...]] = {
+    1: (
+        """CREATE TABLE IF NOT EXISTS scans(
+            id TEXT PRIMARY KEY,
+            kind TEXT CHECK(kind IN ('endpoint','code')),
+            target TEXT,
+            ssh INTEGER DEFAULT 0,
+            options_json TEXT NOT NULL,
+            state TEXT CHECK(state IN ('queued','running','done','error')),
+            progress TEXT,
+            error TEXT,
+            created_at TEXT NOT NULL,
+            finished_at TEXT,
+            requester_hash TEXT NOT NULL,
+            raw_json TEXT,
+            report_json TEXT,
+            grade TEXT)""",
+        "CREATE INDEX IF NOT EXISTS scans_cache ON scans(kind, target, ssh, state, finished_at)",
+        """CREATE TABLE IF NOT EXISTS leads(
+            id INTEGER PRIMARY KEY,
+            created_at TEXT,
+            name TEXT,
+            email TEXT,
+            company TEXT,
+            country TEXT,
+            role TEXT,
+            domains TEXT,
+            frameworks TEXT,
+            budget TEXT,
+            message TEXT,
+            scan_id TEXT,
+            consent INTEGER NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS blocklist(
+            domain TEXT PRIMARY KEY,
+            added_at TEXT,
+            expires_at TEXT,
+            method TEXT)""",
+        """CREATE TABLE IF NOT EXISTS optout_tokens(
+            domain TEXT,
+            token TEXT,
+            created_at TEXT,
+            PRIMARY KEY(domain, token))""",
+        "CREATE TABLE IF NOT EXISTS rate_events(bucket TEXT, key TEXT, ts REAL)",
+        "CREATE INDEX IF NOT EXISTS rate_idx ON rate_events(bucket, key, ts)",
+        "CREATE TABLE IF NOT EXISTS events(type TEXT, ref TEXT, ts TEXT)",
+    ),
+}
+
+LEAD_FIELDS = (
+    "name",
+    "email",
+    "company",
+    "country",
+    "role",
+    "domains",
+    "frameworks",
+    "budget",
+    "message",
+    "scan_id",
+)
+
+
+def iso_at(ts: float) -> str:
+    """Unix time -> ``YYYY-MM-DDTHH:MM:SSZ``."""
+    return utc_timestamp(datetime.fromtimestamp(ts, UTC))
+
+
+def parse_iso(text: str) -> float:
+    """``YYYY-MM-DDTHH:MM:SSZ`` -> Unix time."""
+    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
+
+
+@dataclass(frozen=True)
+class ScanRow:
+    id: str
+    kind: str
+    target: str
+    ssh: bool
+    options_json: str
+    state: str
+    progress: str | None
+    error: str | None
+    created_at: str
+    finished_at: str | None
+    requester_hash: str
+    raw_json: str | None
+    report_json: str | None
+    grade: str | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> ScanRow:
+        data = dict(row)
+        data["ssh"] = bool(data["ssh"])
+        return cls(**data)
+
+
+@dataclass(frozen=True)
+class LeadRow:
+    id: int
+    created_at: str
+    name: str
+    email: str
+    company: str
+    country: str
+    role: str
+    domains: str
+    frameworks: str
+    budget: str
+    message: str
+    scan_id: str
+    consent: bool
+
+
+def _like_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+class Database:
+    """Thin data-access layer over one SQLite file."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = str(path)
+
+    # ------------------------------------------------------------------ plumbing
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        """A fresh autocommit connection, closed on exit."""
+        conn = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout=5000")
+            yield conn
+        finally:
+            conn.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """``BEGIN IMMEDIATE`` ... ``COMMIT`` (rolled back on error)."""
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield conn
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            conn.execute("COMMIT")
+
+    def migrate(self) -> int:
+        """Create the file (and parent dir) and apply pending migrations. Returns the version."""
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+        with self.transaction() as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_version("
+                "version INTEGER NOT NULL, applied_at TEXT)"
+            )
+            row = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()
+            current = int(row[0] or 0)
+            for version in sorted(v for v in _MIGRATIONS if v > current):
+                for statement in _MIGRATIONS[version]:
+                    conn.execute(statement)
+                conn.execute(
+                    "INSERT INTO schema_version(version, applied_at) VALUES (?, ?)",
+                    (version, utc_timestamp()),
+                )
+                current = version
+        return current
+
+    def ping(self) -> bool:
+        try:
+            with self.connect() as conn:
+                return conn.execute("SELECT 1").fetchone()[0] == 1
+        except sqlite3.Error:
+            return False
+
+    # ------------------------------------------------------------------ scans
+    def create_scan(
+        self,
+        *,
+        scan_id: str,
+        kind: str,
+        target: str,
+        ssh: bool,
+        options_json: str,
+        requester_hash: str,
+        created_at: str,
+        state: str = "queued",
+        conn: sqlite3.Connection | None = None,
+    ) -> None:
+        sql = (
+            "INSERT INTO scans(id, kind, target, ssh, options_json, state, created_at,"
+            " requester_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        args = (scan_id, kind, target, int(ssh), options_json, state, created_at, requester_hash)
+        if conn is not None:
+            conn.execute(sql, args)
+            return
+        with self.connect() as c:
+            c.execute(sql, args)
+
+    def get_scan(self, scan_id: str) -> ScanRow | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM scans WHERE id = ?", (scan_id,)).fetchone()
+        return ScanRow.from_row(row) if row else None
+
+    def set_running(self, scan_id: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE scans SET state = 'running' WHERE id = ? AND state = 'queued'", (scan_id,)
+            )
+
+    def set_progress(self, scan_id: str, progress: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE scans SET progress = ? WHERE id = ? AND state IN ('queued','running')",
+                (progress, scan_id),
+            )
+
+    def finish_scan(
+        self,
+        scan_id: str,
+        *,
+        raw_json: str | None,
+        report_json: str,
+        grade: str,
+        finished_at: str,
+    ) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE scans SET state = 'done', progress = NULL, error = NULL, raw_json = ?,"
+                " report_json = ?, grade = ?, finished_at = ? WHERE id = ?",
+                (raw_json, report_json, grade, finished_at, scan_id),
+            )
+
+    def fail_scan(self, scan_id: str, error: str, finished_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE scans SET state = 'error', progress = NULL, error = ?, finished_at = ?"
+                " WHERE id = ?",
+                (error, finished_at, scan_id),
+            )
+
+    def find_cached(self, target: str, ssh: bool, since: str) -> ScanRow | None:
+        """Newest ``done`` endpoint scan of ``(target, ssh)`` finished at or after ``since``."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM scans WHERE kind = 'endpoint' AND target = ? AND ssh = ?"
+                " AND state = 'done' AND finished_at >= ? AND raw_json IS NOT NULL"
+                " ORDER BY finished_at DESC LIMIT 1",
+                (target, int(ssh), since),
+            ).fetchone()
+        return ScanRow.from_row(row) if row else None
+
+    def find_inflight(self, target: str, ssh: bool) -> ScanRow | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM scans WHERE kind = 'endpoint' AND target = ? AND ssh = ?"
+                " AND state IN ('queued','running') ORDER BY created_at DESC LIMIT 1",
+                (target, int(ssh)),
+            ).fetchone()
+        return ScanRow.from_row(row) if row else None
+
+    def count_active(self, conn: sqlite3.Connection | None = None) -> int:
+        sql = "SELECT COUNT(*) FROM scans WHERE state IN ('queued','running')"
+        if conn is not None:
+            return int(conn.execute(sql).fetchone()[0])
+        with self.connect() as c:
+            return int(c.execute(sql).fetchone()[0])
+
+    def recover_interrupted(self, finished_at: str) -> int:
+        """Startup: rows left ``queued``/``running`` by a previous process become errors."""
+        with self.connect() as conn:
+            cur = conn.execute(
+                "UPDATE scans SET state = 'error', progress = NULL,"
+                " error = 'interrupted, please rescan', finished_at = ?"
+                " WHERE state IN ('queued','running')",
+                (finished_at,),
+            )
+            return cur.rowcount
+
+    def delete_scans_before(self, kind: str, cutoff: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM scans WHERE kind = ? AND created_at < ? AND state IN ('done','error')",
+                (kind, cutoff),
+            )
+            return cur.rowcount
+
+    def delete_scans_for_domain(self, domain: str) -> int:
+        """Delete endpoint results for ``domain`` and every subdomain (target is ``host:port``)."""
+        esc = _like_escape(domain)
+        with self.connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM scans WHERE kind = 'endpoint' AND"
+                " (target LIKE ? ESCAPE '\\' OR target LIKE ? ESCAPE '\\')",
+                (f"{esc}:%", f"%.{esc}:%"),
+            )
+            return cur.rowcount
+
+    def scan_counts(self) -> dict[str, int]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT kind, state, COUNT(*) AS n FROM scans GROUP BY kind, state"
+            ).fetchall()
+        return {f"{r['kind']}:{r['state']}": int(r["n"]) for r in rows}
+
+    # ------------------------------------------------------------------ rate limits
+    def rate_hit(
+        self, bucket: str, key: str, *, limit: int, window_s: float, now: float
+    ) -> float | None:
+        """Sliding window. Records the event and returns ``None`` when under ``limit``;
+        otherwise records nothing and returns the seconds until a slot frees up."""
+        with self.transaction() as conn:
+            rows = conn.execute(
+                "SELECT ts FROM rate_events WHERE bucket = ? AND key = ? AND ts > ? ORDER BY ts",
+                (bucket, key, now - window_s),
+            ).fetchall()
+            if len(rows) >= limit:
+                oldest = float(rows[len(rows) - limit][0])
+                return max(1.0, oldest + window_s - now)
+            conn.execute(
+                "INSERT INTO rate_events(bucket, key, ts) VALUES (?, ?, ?)", (bucket, key, now)
+            )
+        return None
+
+    def delete_rate_events_before(self, cutoff_ts: float) -> int:
+        with self.connect() as conn:
+            return conn.execute("DELETE FROM rate_events WHERE ts < ?", (cutoff_ts,)).rowcount
+
+    # ------------------------------------------------------------------ leads
+    def add_lead(self, *, created_at: str, consent: bool, **fields: str) -> int:
+        unknown = set(fields) - set(LEAD_FIELDS)
+        if unknown:
+            raise ValueError(f"unknown lead fields {sorted(unknown)}")
+        values = [fields.get(name, "") for name in LEAD_FIELDS]
+        with self.connect() as conn:
+            cur = conn.execute(
+                f"INSERT INTO leads(created_at, {', '.join(LEAD_FIELDS)}, consent)"  # noqa: S608 - fixed column names
+                f" VALUES (?, {', '.join('?' for _ in LEAD_FIELDS)}, ?)",
+                (created_at, *values, int(consent)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def list_leads(self, limit: int | None = None) -> list[LeadRow]:
+        sql = "SELECT * FROM leads ORDER BY id DESC"
+        args: tuple[Any, ...] = ()
+        if limit is not None:
+            sql += " LIMIT ?"
+            args = (limit,)
+        with self.connect() as conn:
+            rows = conn.execute(sql, args).fetchall()
+        out = []
+        for row in rows:
+            data = {k: ("" if row[k] is None else row[k]) for k in row.keys()}  # noqa: SIM118
+            data["consent"] = bool(data["consent"])
+            out.append(LeadRow(**data))
+        return out
+
+    # ------------------------------------------------------------------ blocklist
+    def blocklist_add(self, domain: str, *, added_at: str, expires_at: str, method: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO blocklist(domain, added_at, expires_at, method) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT(domain) DO UPDATE SET added_at = excluded.added_at,"
+                " expires_at = excluded.expires_at, method = excluded.method",
+                (domain, added_at, expires_at, method),
+            )
+
+    def blocklist_remove(self, domain: str) -> bool:
+        with self.connect() as conn:
+            return conn.execute("DELETE FROM blocklist WHERE domain = ?", (domain,)).rowcount > 0
+
+    def blocklist_list(self) -> list[dict[str, str]]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT * FROM blocklist ORDER BY domain").fetchall()
+        return [dict(r) for r in rows]
+
+    def blocklist_match(self, candidates: Sequence[str], now: str) -> str | None:
+        """First unexpired blocklist entry among ``candidates`` (a domain and its parents)."""
+        if not candidates:
+            return None
+        marks = ", ".join("?" for _ in candidates)
+        with self.connect() as conn:
+            row = conn.execute(
+                f"SELECT domain FROM blocklist WHERE domain IN ({marks})"  # noqa: S608 - placeholders only
+                " AND (expires_at IS NULL OR expires_at > ?) ORDER BY length(domain) LIMIT 1",
+                (*candidates, now),
+            ).fetchone()
+        return str(row[0]) if row else None
+
+    def delete_expired_blocklist(self, now: str) -> int:
+        with self.connect() as conn:
+            return conn.execute(
+                "DELETE FROM blocklist WHERE expires_at IS NOT NULL AND expires_at <= ?", (now,)
+            ).rowcount
+
+    # ------------------------------------------------------------------ opt-out tokens
+    def optout_add(self, domain: str, token: str, created_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO optout_tokens(domain, token, created_at) VALUES (?, ?, ?)",
+                (domain, token, created_at),
+            )
+
+    def optout_valid(self, domain: str, token: str, since: str) -> bool:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM optout_tokens WHERE domain = ? AND token = ? AND created_at >= ?",
+                (domain, token, since),
+            ).fetchone()
+        return row is not None
+
+    def optout_delete(self, domain: str) -> int:
+        with self.connect() as conn:
+            return conn.execute("DELETE FROM optout_tokens WHERE domain = ?", (domain,)).rowcount
+
+    def delete_optout_tokens_before(self, cutoff: str) -> int:
+        with self.connect() as conn:
+            return conn.execute(
+                "DELETE FROM optout_tokens WHERE created_at < ?", (cutoff,)
+            ).rowcount
+
+    # ------------------------------------------------------------------ events
+    def add_event(self, event_type: str, ref: str, ts: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO events(type, ref, ts) VALUES (?, ?, ?)", (event_type, ref, ts)
+            )
+
+    def event_counts(self, since: str | None = None) -> dict[str, int]:
+        sql = "SELECT type, COUNT(*) AS n FROM events"
+        args: tuple[str, ...] = ()
+        if since is not None:
+            sql += " WHERE ts >= ?"
+            args = (since,)
+        sql += " GROUP BY type ORDER BY type"
+        with self.connect() as conn:
+            rows = conn.execute(sql, args).fetchall()
+        return {str(r["type"]): int(r["n"]) for r in rows}

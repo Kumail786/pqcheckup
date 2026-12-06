@@ -1,0 +1,8 @@
+Post-Quantum Checkup
+Copyright 2026 the Post-Quantum Checkup authors.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+No third-party rule sets are bundled. Detection rules, knowledge files and
+remediation guidance were written for this project from public documentation;
+sources are cited inside each knowledge entry.

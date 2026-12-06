@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Terms of use (draft) · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<p class="draft-banner" role="note"><strong>Draft — legal review pending.</strong> These terms have not been reviewed by a lawyer yet and may change before public launch.</p>
+<article class="card prose">
+  <h1>Terms of use</h1>
+
+  <h2>What Post-Quantum Checkup does</h2>
+  <p>Post-Quantum Checkup checks how a public website, SSH server or code base handles key exchange and related cryptography, and explains what to change. The checks are listed on <a href="/about">How it works</a>.</p>
+
+  <h2>Acceptable use</h2>
+  <ul>
+    <li>Only check websites you own, run, or have a legitimate reason to check, such as a supplier you rely on.</li>
+    <li>Only tick the SSH box if you own the host or are authorized to test it.</li>
+    <li>Do not try to get around the rate limits, scan many sites automatically, or point the service at private networks.</li>
+    <li>Only upload code you are allowed to share with us.</li>
+  </ul>
+
+  <h2>What we send to the sites you check</h2>
+  <p>Ordinary TLS and SSH handshakes and one <code>HEAD /</code> request, about 20 connections per check. We never log in, exploit anything or crawl pages.</p>
+
+  <h2>Results</h2>
+  <ul>
+    <li>Results are unlisted: anyone with the link can see them. Website results are deleted after {{ site.result_retention_days }} days and code results after {{ site.code_retention_hours }} hours.</li>
+    <li>Do not present a result as a certification or as proof of compliance. It is a readiness check of what we could observe at one time.</li>
+    <li>Fix advice marked “Confirm in official docs before applying” must be checked against your vendor's documentation before you use it.</li>
+  </ul>
+
+  <h2>Opt-out</h2>
+  <p>Domain owners can block all checks of their domain on the <a href="/opt-out">opt-out page</a>.</p>
+
+  <h2>No warranty</h2>
+  <p>The service is provided “as is”, without warranty of any kind. Scans can be inconclusive or wrong, for example when a firewall changes the traffic. You remain responsible for changes you make to your systems.</p>
+
+  <h2>Open source</h2>
+  <p>The scanning engine is open source under the Apache License 2.0.</p>
+
+  <h2>Contact</h2>
+  <p>{% if site.contact_email %}<a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}See our <a href="/.well-known/security.txt">security.txt</a>{% endif %}.</p>
+</article>
+{% endblock %}

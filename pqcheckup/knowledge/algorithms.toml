@@ -1,0 +1,681 @@
+# Algorithm classification (IMPLEMENTATION_PLAN.md §7.1). Owner: workstream C.
+#
+# Content comes from detection_technical_spec.md Q5/Q6 (NIST IR 8547 final, Oct 2026; FIPS 203/204/
+# 205; RFC 9881/9909/9935/10024/10073) and code_scanning_rules.md. Cells the notes mark
+# [unverified] are left out (empty `nist`, no level). Never add a claim without a source.
+#
+# Fields
+#   kind      kem | key_agree | signature | pke | cipher | hash | mac | protocol | other
+#   quantum   broken (Shor) | weakened (Grover margin only) | resistant | classically_broken
+#   category  a pqcheckup Category value
+#   tls_groups  IANA TLS group codes this entry owns (used by the CBOM and the HTML matrix)
+#   cbom      CycloneDX 1.6 algorithmProperties: primitive, parameter_set, curve, mode,
+#             functions (cryptoFunctions), classical_level, nist_q_level (0 = no category met)
+
+reviewed = 2026-12-06
+
+# ------------------------------------------------------------------ quantum-vulnerable public key
+[[algorithm]]
+id = "RSA"
+name = "RSA"
+aliases = ["rsa", "rsaEncryption"]
+kind = "pke"
+quantum = "broken"
+category = "QV-UNK"
+oids = ["1.2.840.113549.1.1.1"]
+nist = "Deprecated after 2030, disallowed after 2035 at any key size (NIST IR 8547)."
+cbom = { primitive = "pke", functions = ["encrypt", "decrypt", "sign", "verify"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc4055"]
+
+[[algorithm]]
+id = "DSA"
+name = "DSA"
+aliases = ["dsa", "ssh-dss"]
+kind = "signature"
+quantum = "broken"
+category = "QV-SIG"
+oids = ["1.2.840.10040.4.1"]
+nist = ""
+cbom = { primitive = "signature", functions = ["sign", "verify"], nist_q_level = 0 }
+sources = ["https://www.rfc-editor.org/rfc/rfc3279"]
+
+[[algorithm]]
+id = "DH"
+name = "Finite-field Diffie-Hellman"
+aliases = ["dh", "ffdh", "ffdhe", "dhpublicnumber", "diffie-hellman"]
+kind = "key_agree"
+quantum = "broken"
+category = "QV-KEX"
+tls_groups = [0x0100, 0x0101]
+oids = ["1.2.840.10046.2.1"]
+nist = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "key-agree", functions = ["keygen", "keyderive"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "ECDH"
+name = "Elliptic-curve Diffie-Hellman"
+aliases = ["ecdh", "ecdhe", "secp256r1", "prime256v1", "secp384r1", "secp521r1"]
+kind = "key_agree"
+quantum = "broken"
+category = "QV-KEX"
+tls_groups = [0x0017, 0x0018, 0x0019]
+oids = []
+nist = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "key-agree", functions = ["keygen", "keyderive"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc5480"]
+
+[[algorithm]]
+id = "ECDSA"
+name = "ECDSA"
+aliases = ["ecdsa", "ec", "id-ecPublicKey"]
+kind = "signature"
+quantum = "broken"
+category = "QV-SIG"
+oids = ["1.2.840.10045.2.1", "1.2.840.10045.4.3.2", "1.2.840.10045.4.3.3"]
+nist = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "signature", functions = ["sign", "verify"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc5758"]
+
+[[algorithm]]
+id = "Ed25519"
+name = "Ed25519 (EdDSA)"
+aliases = ["ed25519", "ssh-ed25519"]
+kind = "signature"
+quantum = "broken"
+category = "QV-SIG"
+oids = ["1.3.101.112"]
+nist = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "signature", curve = "Ed25519", functions = ["sign", "verify"], classical_level = 128, nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc8410"]
+
+[[algorithm]]
+id = "Ed448"
+name = "Ed448 (EdDSA)"
+aliases = ["ed448"]
+kind = "signature"
+quantum = "broken"
+category = "QV-SIG"
+oids = ["1.3.101.113"]
+nist = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "signature", curve = "Ed448", functions = ["sign", "verify"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc8410"]
+
+[[algorithm]]
+id = "X25519"
+name = "X25519"
+aliases = ["x25519", "curve25519"]
+kind = "key_agree"
+quantum = "broken"
+category = "QV-KEX"
+tls_groups = [0x001D]
+oids = ["1.3.101.110"]
+nist = "Treated like other elliptic-curve key agreement: deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "key-agree", curve = "x25519", functions = ["keygen", "keyderive"], classical_level = 128, nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc8410"]
+
+[[algorithm]]
+id = "X448"
+name = "X448"
+aliases = ["x448"]
+kind = "key_agree"
+quantum = "broken"
+category = "QV-KEX"
+tls_groups = [0x001E]
+oids = ["1.3.101.111"]
+nist = "Treated like other elliptic-curve key agreement: deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "key-agree", curve = "x448", functions = ["keygen", "keyderive"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc8410"]
+
+[[algorithm]]
+id = "secp256k1"
+name = "secp256k1 (ECDSA, blockchain curve)"
+aliases = ["secp256k1", "k256"]
+kind = "signature"
+quantum = "broken"
+category = "QV-SIG"
+oids = ["1.3.132.0.10"]
+nist = ""
+cbom = { primitive = "signature", curve = "secp256k1", functions = ["sign", "verify"], nist_q_level = 0 }
+sources = []
+
+# ------------------------------------------------------------------ post-quantum (FIPS 203/204/205)
+[[algorithm]]
+id = "ML-KEM-512"
+name = "ML-KEM-512"
+aliases = ["mlkem512", "MLKEM512"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x0200]
+oids = ["2.16.840.1.101.3.4.4.1"]
+nist = "FIPS 203, approved. NIST security category 1."
+cbom = { primitive = "kem", parameter_set = "512", functions = ["keygen", "encapsulate", "decapsulate"], classical_level = 128, nist_q_level = 1 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9935"]
+
+[[algorithm]]
+id = "ML-KEM-768"
+name = "ML-KEM-768"
+aliases = ["mlkem768", "MLKEM768"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x0201]
+oids = ["2.16.840.1.101.3.4.4.2"]
+nist = "FIPS 203, approved. NIST security category 3."
+cbom = { primitive = "kem", parameter_set = "768", functions = ["keygen", "encapsulate", "decapsulate"], classical_level = 192, nist_q_level = 3 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9935"]
+
+[[algorithm]]
+id = "ML-KEM-1024"
+name = "ML-KEM-1024"
+aliases = ["mlkem1024", "MLKEM1024"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x0202]
+oids = ["2.16.840.1.101.3.4.4.3"]
+nist = "FIPS 203, approved. NIST security category 5."
+cbom = { primitive = "kem", parameter_set = "1024", functions = ["keygen", "encapsulate", "decapsulate"], classical_level = 256, nist_q_level = 5 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9935"]
+
+[[algorithm]]
+id = "ML-DSA-44"
+name = "ML-DSA-44"
+aliases = ["mldsa44", "MLDSA44"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["2.16.840.1.101.3.4.3.17"]
+nist = "FIPS 204, approved. NIST security category 2."
+cbom = { primitive = "signature", parameter_set = "44", functions = ["keygen", "sign", "verify"], nist_q_level = 2 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9881"]
+
+[[algorithm]]
+id = "ML-DSA-65"
+name = "ML-DSA-65"
+aliases = ["mldsa65", "MLDSA65"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["2.16.840.1.101.3.4.3.18"]
+nist = "FIPS 204, approved. NIST security category 3."
+cbom = { primitive = "signature", parameter_set = "65", functions = ["keygen", "sign", "verify"], nist_q_level = 3 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9881"]
+
+[[algorithm]]
+id = "ML-DSA-87"
+name = "ML-DSA-87"
+aliases = ["mldsa87", "MLDSA87"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["2.16.840.1.101.3.4.3.19"]
+nist = "FIPS 204, approved. NIST security category 5."
+cbom = { primitive = "signature", parameter_set = "87", functions = ["keygen", "sign", "verify"], nist_q_level = 5 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9881"]
+
+[[algorithm]]
+id = "SLH-DSA"
+name = "SLH-DSA"
+aliases = ["slhdsa", "slh-dsa"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["2.16.840.1.101.3.4.3.20", "2.16.840.1.101.3.4.3.21", "2.16.840.1.101.3.4.3.22", "2.16.840.1.101.3.4.3.23", "2.16.840.1.101.3.4.3.24", "2.16.840.1.101.3.4.3.25", "2.16.840.1.101.3.4.3.26", "2.16.840.1.101.3.4.3.27", "2.16.840.1.101.3.4.3.28", "2.16.840.1.101.3.4.3.29", "2.16.840.1.101.3.4.3.30", "2.16.840.1.101.3.4.3.31", "2.16.840.1.101.3.4.3.35", "2.16.840.1.101.3.4.3.36", "2.16.840.1.101.3.4.3.37", "2.16.840.1.101.3.4.3.38", "2.16.840.1.101.3.4.3.39", "2.16.840.1.101.3.4.3.40", "2.16.840.1.101.3.4.3.41", "2.16.840.1.101.3.4.3.42", "2.16.840.1.101.3.4.3.43", "2.16.840.1.101.3.4.3.44", "2.16.840.1.101.3.4.3.45", "2.16.840.1.101.3.4.3.46"]
+nist = "FIPS 205, approved. Category 1, 3 or 5 depending on the parameter set."
+cbom = { primitive = "signature", functions = ["keygen", "sign", "verify"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.rfc-editor.org/rfc/rfc9909"]
+
+[[algorithm]]
+id = "Composite-ML-DSA"
+name = "Composite ML-DSA"
+aliases = ["composite-ml-dsa"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["1.3.6.1.5.5.7.6.37", "1.3.6.1.5.5.7.6.38", "1.3.6.1.5.5.7.6.39", "1.3.6.1.5.5.7.6.40", "1.3.6.1.5.5.7.6.41", "1.3.6.1.5.5.7.6.42", "1.3.6.1.5.5.7.6.43", "1.3.6.1.5.5.7.6.44", "1.3.6.1.5.5.7.6.45", "1.3.6.1.5.5.7.6.46", "1.3.6.1.5.5.7.6.47", "1.3.6.1.5.5.7.6.48", "1.3.6.1.5.5.7.6.49", "1.3.6.1.5.5.7.6.50", "1.3.6.1.5.5.7.6.51", "1.3.6.1.5.5.7.6.52", "1.3.6.1.5.5.7.6.53", "1.3.6.1.5.5.7.6.54"]
+nist = "ML-DSA combined with a classical signature (RFC 10073, Nov 2026)."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = ["https://www.rfc-editor.org/rfc/rfc10073"]
+
+# ------------------------------------------------------------------ hybrid TLS groups (RFC 10024)
+[[algorithm]]
+id = "X25519MLKEM768"
+name = "X25519MLKEM768 (hybrid)"
+aliases = ["x25519mlkem768", "X25519_MLKEM768"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x11EC]
+oids = []
+nist = "Hybrid ML-KEM-768 (FIPS 203) + X25519; RFC 10024 (Aug 2026)."
+cbom = { primitive = "kem", parameter_set = "768", functions = ["encapsulate", "decapsulate"], classical_level = 128, nist_q_level = 3, hybrid = ["ML-KEM-768", "X25519"] }
+sources = ["https://www.rfc-editor.org/info/rfc10024/", "https://developers.cloudflare.com/ssl/post-quantum-cryptography/"]
+
+[[algorithm]]
+id = "SecP256r1MLKEM768"
+name = "SecP256r1MLKEM768 (hybrid)"
+aliases = ["secp256r1mlkem768", "SecP256r1_MLKEM768"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x11EB]
+oids = []
+nist = "Hybrid ML-KEM-768 (FIPS 203) + ECDH P-256; RFC 10024 (Aug 2026)."
+cbom = { primitive = "kem", parameter_set = "768", functions = ["encapsulate", "decapsulate"], classical_level = 128, nist_q_level = 3, hybrid = ["ML-KEM-768", "ECDH-P-256"] }
+sources = ["https://www.rfc-editor.org/info/rfc10024/"]
+
+[[algorithm]]
+id = "SecP384r1MLKEM1024"
+name = "SecP384r1MLKEM1024 (hybrid)"
+aliases = ["secp384r1mlkem1024", "SecP384r1_MLKEM1024"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x11ED]
+oids = []
+nist = "Hybrid ML-KEM-1024 (FIPS 203) + ECDH P-384; RFC 10024 (Aug 2026)."
+cbom = { primitive = "kem", parameter_set = "1024", functions = ["encapsulate", "decapsulate"], nist_q_level = 5, hybrid = ["ML-KEM-1024", "ECDH-P-384"] }
+sources = ["https://www.rfc-editor.org/info/rfc10024/"]
+
+[[algorithm]]
+id = "X-Wing"
+name = "X-Wing (ML-KEM-768 + X25519 hybrid KEM)"
+aliases = ["xwing", "XWingMLKEM768X25519"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+oids = []
+nist = ""
+cbom = { primitive = "kem", parameter_set = "768", functions = ["encapsulate", "decapsulate"], hybrid = ["ML-KEM-768", "X25519"] }
+sources = ["https://developer.apple.com/documentation/cryptokit/enhancing-your-app-s-privacy-and-security-with-quantum-secure-workflows"]
+
+# ------------------------------------------------------------------ pre-standard and other PQ
+[[algorithm]]
+id = "Kyber-prestandard"
+name = "Kyber (pre-standard)"
+aliases = ["kyber", "X25519Kyber768Draft00", "SecP256r1Kyber768Draft00"]
+kind = "kem"
+quantum = "resistant"
+category = "PQ"
+tls_groups = [0x6399, 0x639A]
+oids = []
+nist = "Pre-standard draft, replaced by ML-KEM (FIPS 203). Cloudflare marks the Kyber TLS group obsolete."
+cbom = { primitive = "kem", functions = ["encapsulate", "decapsulate"] }
+sources = ["https://developers.cloudflare.com/ssl/post-quantum-cryptography/"]
+
+[[algorithm]]
+id = "Dilithium-prestandard"
+name = "Dilithium (pre-standard)"
+aliases = ["dilithium"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = []
+nist = "Pre-standard draft, replaced by ML-DSA (FIPS 204). Update to the FIPS 204 names."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = []
+
+[[algorithm]]
+id = "SPHINCS+-prestandard"
+name = "SPHINCS+ (pre-standard)"
+aliases = ["sphincs+", "sphincsplus"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = []
+nist = "Pre-standard draft, replaced by SLH-DSA (FIPS 205). Update to the FIPS 205 names."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = []
+
+[[algorithm]]
+id = "FN-DSA"
+name = "FN-DSA (Falcon)"
+aliases = ["falcon", "fn-dsa"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = []
+nist = "FIPS 206 was still a draft in the sources we reviewed; no certificate OIDs yet."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = ["https://datatracker.ietf.org/doc/draft-ietf-lamps-fn-dsa-certificates/"]
+
+[[algorithm]]
+id = "LMS"
+name = "LMS/HSS (stateful hash-based)"
+aliases = ["lms", "hss"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = []
+nist = "Approved for stateful hash-based signatures (SP 800-208)."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "XMSS"
+name = "XMSS (stateful hash-based)"
+aliases = ["xmss", "xmssmt"]
+kind = "signature"
+quantum = "resistant"
+category = "PQ"
+oids = ["1.3.6.1.5.5.7.6.34"]
+nist = "Approved for stateful hash-based signatures (SP 800-208)."
+cbom = { primitive = "signature", functions = ["sign", "verify"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf", "https://www.iana.org/assignments/smi-numbers/smi-numbers-1.3.6.1.5.5.7.6.csv"]
+
+# ------------------------------------------------------------------ symmetric (Grover margin only)
+[[algorithm]]
+id = "AES-128"
+name = "AES-128"
+aliases = ["aes128", "aes-128-gcm", "aes_128"]
+kind = "cipher"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved; not being replaced. Meets NIST security category 1."
+cbom = { primitive = "block-cipher", parameter_set = "128", functions = ["encrypt", "decrypt"], classical_level = 128, nist_q_level = 1 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "AES-256"
+name = "AES-256"
+aliases = ["aes256", "aes-256-gcm", "aes_256"]
+kind = "cipher"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved. Meets NIST security category 5."
+cbom = { primitive = "block-cipher", parameter_set = "256", functions = ["encrypt", "decrypt"], classical_level = 256, nist_q_level = 5 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "AES"
+name = "AES (key size not known)"
+aliases = ["aes"]
+kind = "cipher"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved. AES-128, AES-192 and AES-256 meet categories 1, 3 and 5."
+cbom = { primitive = "block-cipher", functions = ["encrypt", "decrypt"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "AES-ECB"
+name = "AES in ECB mode"
+aliases = ["aes-ecb", "aes/ecb"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "block-cipher", mode = "ecb", functions = ["encrypt", "decrypt"] }
+sources = []
+
+[[algorithm]]
+id = "ChaCha20-Poly1305"
+name = "ChaCha20-Poly1305"
+aliases = ["chacha20-poly1305", "chacha20"]
+kind = "cipher"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = ""
+cbom = { primitive = "ae", functions = ["encrypt", "decrypt"] }
+sources = []
+
+# ------------------------------------------------------------------ classically weak or broken
+[[algorithm]]
+id = "3DES"
+name = "Triple DES"
+aliases = ["3des", "tdea", "desede", "des-ede3"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "block-cipher", functions = ["encrypt", "decrypt"], nist_q_level = 0 }
+sources = []
+
+[[algorithm]]
+id = "DES"
+name = "DES"
+aliases = ["des"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "block-cipher", functions = ["encrypt", "decrypt"], nist_q_level = 0 }
+sources = []
+
+[[algorithm]]
+id = "RC4"
+name = "RC4"
+aliases = ["rc4", "arc4", "arcfour"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "stream-cipher", functions = ["encrypt", "decrypt"], nist_q_level = 0 }
+sources = []
+
+[[algorithm]]
+id = "RC2"
+name = "RC2"
+aliases = ["rc2"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "block-cipher", functions = ["encrypt", "decrypt"] }
+sources = []
+
+[[algorithm]]
+id = "Blowfish"
+name = "Blowfish"
+aliases = ["blowfish", "bf-cbc"]
+kind = "cipher"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "block-cipher", functions = ["encrypt", "decrypt"] }
+sources = []
+
+[[algorithm]]
+id = "MD4"
+name = "MD4"
+aliases = ["md4"]
+kind = "hash"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "hash", functions = ["digest"] }
+sources = []
+
+[[algorithm]]
+id = "MD5"
+name = "MD5"
+aliases = ["md5"]
+kind = "hash"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = "Not approved; collisions are practical."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 0 }
+sources = []
+
+[[algorithm]]
+id = "SHA-1"
+name = "SHA-1"
+aliases = ["sha1", "sha-1"]
+kind = "hash"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = "Deprecated; disallowed in FIPS-validated modules after 2030 (NIST IR 8547)."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "SHA-224"
+name = "SHA-224"
+aliases = ["sha224"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "112-bit collision strength; 112-bit symmetric standards are disallowed in 2030 (NIST IR 8547)."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 0 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "SHA-256"
+name = "SHA-256"
+aliases = ["sha256"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved (collision strength meets category 2)."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 2 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "SHA-384"
+name = "SHA-384"
+aliases = ["sha384"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved (category 4)."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 4 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "SHA-512"
+name = "SHA-512"
+aliases = ["sha512"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved (category 5)."
+cbom = { primitive = "hash", functions = ["digest"], nist_q_level = 5 }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "SHA-3"
+name = "SHA-3"
+aliases = ["sha3"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = "Approved symmetric primitive."
+cbom = { primitive = "hash", functions = ["digest"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]
+
+[[algorithm]]
+id = "RIPEMD-160"
+name = "RIPEMD-160"
+aliases = ["ripemd160"]
+kind = "hash"
+quantum = "weakened"
+category = "SYM"
+oids = []
+nist = ""
+cbom = { primitive = "hash", functions = ["digest"] }
+sources = []
+
+[[algorithm]]
+id = "HMAC-MD5"
+name = "HMAC-MD5"
+aliases = ["hmacmd5", "hmac-md5"]
+kind = "mac"
+quantum = "weakened"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "mac", functions = ["tag"] }
+sources = []
+
+[[algorithm]]
+id = "HMAC-SHA1"
+name = "HMAC-SHA1"
+aliases = ["hmacsha1", "hmac-sha1"]
+kind = "mac"
+quantum = "weakened"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "mac", functions = ["tag"] }
+sources = []
+
+# ------------------------------------------------------------------ protocols and tokens
+[[algorithm]]
+id = "SSLv3"
+name = "SSL 3.0"
+aliases = ["sslv3", "ssl3"]
+kind = "protocol"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "other", functions = ["other"] }
+sources = []
+
+[[algorithm]]
+id = "TLS1.0"
+name = "TLS 1.0"
+aliases = ["tlsv1", "tls1.0", "tlsv1.0"]
+kind = "protocol"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "other", functions = ["other"] }
+sources = []
+
+[[algorithm]]
+id = "TLS1.1"
+name = "TLS 1.1"
+aliases = ["tlsv1.1", "tls1.1"]
+kind = "protocol"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "other", functions = ["other"] }
+sources = []
+
+[[algorithm]]
+id = "JWT-none"
+name = "JWT with alg \"none\" (unsigned)"
+aliases = ["none"]
+kind = "other"
+quantum = "classically_broken"
+category = "WEAK"
+oids = []
+nist = ""
+cbom = { primitive = "signature", functions = ["other"] }
+sources = []
+
+[[algorithm]]
+id = "UNKNOWN-ASYM"
+name = "Public-key algorithm (type not resolved)"
+aliases = []
+kind = "other"
+quantum = "broken"
+category = "QV-UNK"
+oids = []
+nist = "If it is RSA or elliptic-curve: deprecated after 2030, disallowed after 2035 (NIST IR 8547)."
+cbom = { primitive = "unknown", functions = ["unknown"] }
+sources = ["https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf"]

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Code check result · Post-Quantum Checkup{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}
+{% if state in ("queued", "running") %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}
+{% if state == "done" %}<link rel="stylesheet" href="/static/report.css">{% endif %}
+{% endblock %}
+{% block content %}
+<p class="notice" role="note">Private result. Only people with this link can see it, and it is deleted {{ site.code_retention_hours }} hours after the check. {% if state in ("done", "error") %}Your upload has already been deleted.{% else %}Your upload is deleted as soon as the check ends.{% endif %}</p>
+{% if state in ("queued", "running") %}
+<section class="card pending" data-status-url="/api/c/{{ row.id }}/status">
+  <div class="spinner" aria-hidden="true"></div>
+  <h1>Checking {{ row.target }}…</h1>
+  <p id="progress-text" class="progress" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Reading your files…") }}</p>
+  <p class="muted">Large projects can take up to two minutes. The page updates by itself. <a href="/c/{{ row.id }}">Refresh</a></p>
+</section>
+{% elif state == "error" %}
+<section class="card">
+  <h1>We could not finish this check</h1>
+  <p>{{ row.error or "Something went wrong." }}</p>
+  <p><a class="btn btn-primary" href="/code">Upload another zip</a></p>
+</section>
+{% else %}
+<section class="card result-hero">
+  <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="Code grade {{ view.grade }}">{{ view.grade }}</div>
+  <div class="result-summary">
+    <p class="eyebrow">Code grade · {{ row.target }}</p>
+    <h1 class="verdict">{{ view.headline }}</h1>
+    {% if view.reasons %}
+    <ul class="reasons">
+      {% for reason in view.reasons %}<li>{{ reason }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">Checked {{ view.scanned_at }}.{% if stats %} {{ stats.files_scanned }} of {{ stats.files_seen }} files read{% if stats.truncated %}; the check hit its time limit, so some files were skipped{% endif %}.{% endif %} No findings is not proof of absence.</p>
+  </div>
+</section>
+
+<aside class="card cta">
+  <p><strong>Want help with the fixes?</strong> A full audit covers your code and up to 10 hosts, with a call to walk your team through the changes.</p>
+  <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit</a>
+</aside>
+
+{% if view.top_fix %}
+<section class="card top-fix">
+  <h2>Fix this first</h2>
+  <p class="fix-title">{{ view.top_fix.title }}</p>
+  <p class="meta">
+    {% if view.top_fix.effort %}<span class="tag">{{ view.top_fix.effort }}</span>{% endif %}
+    {% if view.top_fix.verification %}<span class="verification">{{ view.top_fix.verification }}</span>{% endif %}
+  </p>
+</section>
+{% endif %}
+
+<section class="card downloads">
+  <h2>Downloads</h2>
+  <ul class="download-list">
+    <li><a href="/c/{{ row.id }}/report.html">Full report</a> <span class="muted">HTML, prints to PDF</span></li>
+    <li><a href="/c/{{ row.id }}/results.sarif">Code findings</a> <span class="muted">SARIF 2.1.0, for GitHub code scanning</span></li>
+    <li><a href="/c/{{ row.id }}/cbom.json">Cryptographic inventory</a> <span class="muted">CycloneDX 1.6 CBOM</span></li>
+    <li><a href="/c/{{ row.id }}/report.json">Raw data</a> <span class="muted">JSON</span></li>
+  </ul>
+  <p class="cta-inline">Want this in CI on every pull request? Use the Post-Quantum Checkup GitHub Action; your code stays on GitHub's runners.</p>
+</section>
+
+<section class="report-body" aria-label="Full report">
+  {% if fragment %}
+  {{ fragment }}
+  {% else %}
+  <div class="card"><p>The detailed report cannot be shown right now. Please use the HTML download.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

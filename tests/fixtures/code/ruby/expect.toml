@@ -1,0 +1,92 @@
+# Expected findings for tests/fixtures/code/ruby (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 5
+rule = "RB-RSA"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 6
+rule = "RB-RSA"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 7
+rule = "RB-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 8
+rule = "RB-EC"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 9
+rule = "RB-DSA-DH"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 10
+rule = "RB-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 11
+rule = "RB-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 12
+rule = "RB-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 13
+rule = "RB-JWT"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rb"
+line = 14
+rule = "RB-TLS-GROUPS"
+severity = "high"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "# comment RSA-512"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "=begin/=end block with Digest::MD5"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "SHA256 digest"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "aes-256-gcm cipher"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "TLS1_2_VERSION minimum"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "Digest::MD5 in a description string"
+
+[[negative]]
+file = "tn_safe.rb"
+case = "URL string with #"

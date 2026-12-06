@@ -1,0 +1,8 @@
+# KexAlgorithms diffie-hellman-group1-sha1
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
+HostKeyAlgorithms -ssh-rsa,ssh-dss
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
+MACs hmac-sha2-512-etm@openssh.com
+HostKey /etc/ssh/ssh_host_ed25519_key
+Host build
+    KexAlgorithms +sntrup761x25519-sha512

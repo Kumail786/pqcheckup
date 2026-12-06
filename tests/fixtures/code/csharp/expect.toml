@@ -1,0 +1,122 @@
+# Expected findings for tests/fixtures/code/csharp (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 9
+rule = "CS-RSA-CREATE"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 10
+rule = "CS-RSA-CREATE"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 11
+rule = "CS-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 12
+rule = "CS-RSA-SIGN"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 13
+rule = "CS-ECDSA"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 14
+rule = "CS-ECDH"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 15
+rule = "CS-DSA"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 16
+rule = "CS-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 17
+rule = "CS-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 18
+rule = "CS-ECB"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 19
+rule = "CS-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 20
+rule = "CS-JWT"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 21
+rule = "CS-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 22
+rule = "CS-BC"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.cs"
+line = 23
+rule = "CS-WEAK-HASH"
+severity = "medium"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "line comment MD5.Create"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "block comment RSA.Create(512)"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "SHA256 and AesGcm"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "Tls12 | Tls13 is not legacy"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "DES.Create in a string"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "verbatim string with backslashes"
+
+[[negative]]
+file = "tn_safe.cs"
+case = "URL string with //"

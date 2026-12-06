@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Check your code for quantum-vulnerable cryptography · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Check your code</h1>
+  <p class="lede">Upload a zip of your source code. We list the cryptography that a future quantum computer could break, and what to change.</p>
+</section>
+
+<form class="card" method="post" action="/code" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}
+  <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+  <div class="field">
+    <label for="archive">Zip file <span class="muted">(up to {{ site.max_upload_mb }} MB)</span></label>
+    <input id="archive" name="archive" type="file" accept=".zip,application/zip" required>
+    <p class="hint">Tip: leave out <code>node_modules</code>, build output and vendored folders to stay under the limit.</p>
+  </div>
+  <button class="btn btn-primary btn-wide" type="submit">Upload and check</button>
+</form>
+
+<section class="card explainer">
+  <h2>What happens to your code</h2>
+  <ul class="ticks">
+    <li>We read the zip where it is. We never unpack it to disk and never run anything in it.</li>
+    <li>The upload is deleted as soon as the check ends.</li>
+    <li>The result is private to whoever has the link, shows no code snippets, and is deleted after {{ site.code_retention_hours }} hours.</li>
+  </ul>
+  <p class="muted">Sensitive code? Use the free command-line tool or the GitHub Action instead. Your code then never leaves your machine.</p>
+</section>
+{% endblock %}

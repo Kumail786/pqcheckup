@@ -1,0 +1,252 @@
+# C# / .NET rules (System.Security.Cryptography, SslProtocols, System.IdentityModel.Tokens.Jwt,
+# BouncyCastle .NET, .NET 10 MLKem/MLDsa). Written from the .NET API documentation.
+schema_version = 1
+
+[[rule]]
+id = "CS-RSA-CREATE"
+title = "RSA key creation (.NET)"
+languages = ["csharp"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa.create", "rsacryptoserviceprovider", "rsacng", "rsaopenssl"]
+patterns = ['\bRSA\.Create\s{0,3}\(\s{0,3}(?P<key_size>\d{3,5})?', '\bnew\s{1,3}(?:RSACryptoServiceProvider|RSACng|RSAOpenSsl)\s{0,3}\(\s{0,3}(?P<key_size>\d{3,5})?']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM / ML-DSA (.NET 10: MLKem, MLDsa)."
+remediation = ["code.dotnet.pq", "code.rsa_min_size"]
+references = ["https://learn.microsoft.com/dotnet/api/system.security.cryptography.rsa.create"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "CS-RSA-ENCRYPT"
+title = "RSA encryption (.NET)"
+languages = ["csharp"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsaencryptionpadding"]
+patterns = ['\.(?P<op>Encrypt|Decrypt|TryEncrypt|TryDecrypt)\s{0,3}\([^;]{0,200}?RSAEncryptionPadding\.(?P<padding>[A-Za-z0-9]{3,20})']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM (.NET 10: MLKem)."
+remediation = ["code.kex_to_mlkem", "code.dotnet.pq"]
+
+[[rule]]
+id = "CS-RSA-SIGN"
+title = "RSA signature (.NET)"
+languages = ["csharp"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsasignaturepadding"]
+patterns = ['\.(?P<op>SignData|SignHash|VerifyData|VerifyHash)\s{0,3}\([^;]{0,200}?HashAlgorithmName\.(?P<hash>[A-Z0-9_]{3,10})[^;]{0,60}?RSASignaturePadding\.']
+message = "RSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (.NET 10: MLDsa)."
+remediation = ["code.dotnet.pq"]
+[[rule.when]]
+condition = "hash in ['MD5', 'SHA1']"
+category = "WEAK"
+severity = "critical"
+message = "RSA signatures over {hash} can be forged today because the hash is broken. Use SHA256 or stronger."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "CS-ECDSA"
+title = "ECDSA key creation (.NET)"
+languages = ["csharp"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ecdsa.create", "ecdsacng", "ecdsaopenssl"]
+patterns = ['\bECDsa\.Create\s{0,3}\(\s{0,3}(?:ECCurve\.NamedCurves\.(?P<curve>[a-zA-Z0-9]{3,20}))?', '\bnew\s{1,3}(?:ECDsaCng|ECDsaOpenSsl)\s{0,3}\(']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (.NET 10: MLDsa)."
+remediation = ["code.dotnet.pq"]
+
+[[rule]]
+id = "CS-ECDH"
+title = "ECDH key agreement (.NET)"
+languages = ["csharp"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["ecdiffiehellman"]
+patterns = ['\bECDiffieHellman(?:Cng|OpenSsl)?\.Create\s{0,3}\(', '\bnew\s{1,3}ECDiffieHellman(?:Cng|OpenSsl)\s{0,3}\(']
+message = "ECDH key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM (.NET 10: MLKem)."
+remediation = ["code.kex_to_mlkem", "code.dotnet.pq"]
+
+[[rule]]
+id = "CS-DSA"
+title = "DSA (.NET)"
+languages = ["csharp"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DSA"
+keywords = ["dsa.create", "dsacryptoserviceprovider", "dsacng"]
+patterns = ['\bDSA\.Create\s{0,3}\(', '\bnew\s{1,3}(?:DSACryptoServiceProvider|DSACng|DSAOpenSsl)\s{0,3}\(']
+message = "DSA is deprecated and broken by quantum computers. Use ECDSA now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "CS-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1) (.NET)"
+languages = ["csharp"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5", "sha1"]
+patterns = ['\b(?P<alg>MD5|SHA1)\.(?:Create|HashData|TryHashData)\s{0,3}\(', '\bnew\s{1,3}(?P<alg>MD5|SHA1)(?:CryptoServiceProvider|Managed|Cng)\s{0,3}\(', '\bnew\s{1,3}HMAC(?P<hmac>MD5|SHA1)\s{0,3}\(']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use SHA256 or SHA3_256; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['SHA1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "hmac in ['SHA1']"
+severity = "low"
+algorithm = "HMAC-SHA1"
+message = "HMAC-SHA1 is still considered safe for message authentication, but it is deprecated. Prefer HMACSHA256."
+[[rule.when]]
+condition = "hmac in ['MD5']"
+algorithm = "HMAC-MD5"
+message = "HMAC-MD5 is deprecated. Use HMACSHA256."
+
+[[rule]]
+id = "CS-WEAK-CIPHER"
+title = "Broken cipher (DES, 3DES, RC2) (.NET)"
+languages = ["csharp"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["des", "tripledes", "rc2"]
+patterns = ['\b(?P<alg>DES|TripleDES|RC2)\.Create\s{0,3}\(', '\bnew\s{1,3}(?P<alg>DES|TripleDES|RC2)CryptoServiceProvider\s{0,3}\(']
+message = "{alg} is broken or obsolete today, independent of quantum computers. Use AesGcm or ChaCha20Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['TripleDES']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['RC2']"
+algorithm = "RC2"
+
+[[rule]]
+id = "CS-ECB"
+title = "ECB block-cipher mode (.NET)"
+languages = ["csharp"]
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "AES-ECB"
+keywords = ["ciphermode.ecb", "encryptecb", "decryptecb"]
+patterns = ['\bCipherMode\.ECB\b', '\.(?:EncryptEcb|DecryptEcb)\s{0,3}\(']
+message = "ECB mode leaks patterns in the encrypted data. Use AesGcm."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "CS-TLS-LEGACY"
+title = "Legacy TLS/SSL version enabled (.NET SslProtocols)"
+languages = ["csharp"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["sslprotocols.", "securityprotocoltype."]
+patterns = ['\b(?:SslProtocols|SecurityProtocolType)\.(?P<proto>Ssl2|Ssl3|Tls|Tls11)\b']
+message = "{proto} is an obsolete protocol version with known attacks. Use SslProtocols.Tls12 | Tls13 or the OS default (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+[[rule.when]]
+condition = "proto in ['Tls11']"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "proto in ['Ssl2', 'Ssl3']"
+algorithm = "SSLv3"
+
+[[rule]]
+id = "CS-JWT"
+title = "JWT signed with an RSA or elliptic-curve algorithm (.NET)"
+languages = ["csharp"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["securityalgorithms."]
+patterns = ['\bSecurityAlgorithms\.(?P<jwt_alg>RsaSha256|RsaSha384|RsaSha512|RsaSsaPssSha256|RsaSsaPssSha384|RsaSsaPssSha512|EcdsaSha256|EcdsaSha384|EcdsaSha512|RsaSha256Signature|EcdsaSha256Signature|None)\b']
+message = "{jwt_alg} tokens rely on classical signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg matches '^Ecdsa'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "jwt_alg in ['None']"
+title = "JWT with the 'none' algorithm (no signature)"
+category = "WEAK"
+severity = "critical"
+algorithm = "JWT-none"
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."
+
+[[rule]]
+id = "CS-BC"
+title = "BouncyCastle .NET classical key generator"
+languages = ["csharp"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsakeypairgenerator", "eckeypairgenerator", "x25519keypairgenerator", "ed25519keypairgenerator"]
+patterns = ['\bnew\s{1,3}(?P<cls>RsaKeyPairGenerator|ECKeyPairGenerator|X25519KeyPairGenerator|Ed25519KeyPairGenerator)\s{0,3}\(']
+message = "BouncyCastle {cls} creates classical keys that a future quantum computer can break. BouncyCastle 2.5+ also ships ML-KEM and ML-DSA; plan the move."
+remediation = ["code.dotnet.pq"]
+[[rule.when]]
+condition = "cls in ['ECKeyPairGenerator']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "cls in ['X25519KeyPairGenerator']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X25519"
+[[rule.when]]
+condition = "cls in ['Ed25519KeyPairGenerator']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "CS-PQ"
+title = "Post-quantum algorithm (.NET MLKem / MLDsa / SlhDsa)"
+languages = ["csharp"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["mlkem", "mldsa", "slhdsa"]
+patterns = ['\b(?P<cls>MLKem|MLDsa|SlhDsa|CompositeMLDsa)\.(?:GenerateKey|Import[A-Za-z]{0,30})\s{0,3}\(\s{0,3}(?:(?:MLKem|MLDsa|SlhDsa|CompositeMLDsa)Algorithm\.(?P<variant>[A-Za-z0-9]{3,40}))?']
+message = "This code uses a NIST-standard post-quantum algorithm ({cls}). Good."
+remediation = []
+[[rule.when]]
+condition = "cls in ['MLDsa']"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "cls in ['SlhDsa']"
+algorithm = "SLH-DSA"
+[[rule.when]]
+condition = "cls in ['CompositeMLDsa']"
+algorithm = "Composite-ML-DSA"
+[[rule.when]]
+condition = "variant matches '512$'"
+algorithm = "ML-KEM-512"
+[[rule.when]]
+condition = "variant matches '1024$'"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "variant matches '44$'"
+algorithm = "ML-DSA-44"
+[[rule.when]]
+condition = "variant matches '87$'"
+algorithm = "ML-DSA-87"

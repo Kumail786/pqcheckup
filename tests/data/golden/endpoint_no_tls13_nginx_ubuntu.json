@@ -1,0 +1,249 @@
+{
+  "host": "legacy-nginx.example.com",
+  "port": 443,
+  "ip": "203.0.113.10",
+  "resolved_ips": [
+    "203.0.113.10"
+  ],
+  "tls": {
+    "reachable": true,
+    "kex_status": "no_tls13",
+    "versions": {
+      "tls1_0": false,
+      "tls1_1": false,
+      "tls1_2": true,
+      "tls1_3": false
+    },
+    "control": {
+      "name": "control:secp256r1",
+      "outcome": "alert",
+      "offered_groups": [
+        23
+      ],
+      "key_share_groups": [],
+      "alert": 70,
+      "is_hrr": false,
+      "selected_version": null,
+      "selected_group": null,
+      "server_share_len": null,
+      "cipher_suite": null,
+      "downgrade_sentinel": false,
+      "attempts": 1,
+      "elapsed_ms": 40,
+      "detail": "protocol_version"
+    },
+    "groups": [
+      {
+        "code": 4588,
+        "name": "X25519MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 4587,
+        "name": "SecP256r1MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 4589,
+        "name": "SecP384r1MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 512,
+        "name": "MLKEM512",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 513,
+        "name": "MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 514,
+        "name": "MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 25497,
+        "name": "X25519Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 25498,
+        "name": "SecP256r1Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_tested",
+        "probe": null
+      }
+    ],
+    "preference": null,
+    "realistic": null,
+    "realistic_status": "skipped:no-tls13",
+    "preferred_group": null,
+    "preferred_group_name": null,
+    "legacy_probes": [
+      {
+        "name": "version:tls1.2",
+        "outcome": "server_hello",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": null,
+        "is_hrr": false,
+        "selected_version": 771,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": 49199,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 44,
+        "detail": ""
+      },
+      {
+        "name": "version:tls1.1",
+        "outcome": "alert",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": 70,
+        "is_hrr": false,
+        "selected_version": null,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": null,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 39,
+        "detail": "protocol_version"
+      },
+      {
+        "name": "version:tls1.0",
+        "outcome": "alert",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": 70,
+        "is_hrr": false,
+        "selected_version": null,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": null,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 39,
+        "detail": "protocol_version"
+      }
+    ],
+    "errors": []
+  },
+  "cert": {
+    "trusted": true,
+    "hostname_match": true,
+    "verify_error": null,
+    "chain": [
+      {
+        "position": 0,
+        "subject": "CN=legacy-nginx.example.com",
+        "issuer": "CN=R11,O=Let's Encrypt,C=US",
+        "issuer_org": "Let's Encrypt",
+        "serial_hex": "9ffda077f03e75162042f98b23f8ead2",
+        "not_before": "2026-10-20T00:00:00Z",
+        "not_after": "2027-01-18T00:00:00Z",
+        "lifetime_days": 90,
+        "days_remaining": 42,
+        "key_algorithm": "RSA",
+        "key_size": 2048,
+        "curve": null,
+        "key_oid": "1.2.840.113549.1.1.1",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "signature_oid": "1.2.840.113549.1.1.11",
+        "signature_hash": "SHA-256",
+        "sha256_fingerprint": "b436f09eca8bd15077a34c2dac0cb14d96712fec1e8e93392a3151cd50c94d1c",
+        "spki_sha256": "52a4bd7cc9d23254bfe8d0513d50e016ad32c8e375edd31f3e583cf6da0ac254",
+        "is_ca": false,
+        "self_signed": false,
+        "san_dns": [
+          "legacy-nginx.example.com"
+        ]
+      },
+      {
+        "position": 1,
+        "subject": "CN=R11,O=Let's Encrypt,C=US",
+        "issuer": "CN=ISRG Root X1,O=Internet Security Research Group,C=US",
+        "issuer_org": "Internet Security Research Group",
+        "serial_hex": "50d94a32ef9779fa96f69e2753a0c3ac",
+        "not_before": "2024-03-13T00:00:00Z",
+        "not_after": "2027-03-12T00:00:00Z",
+        "lifetime_days": 1094,
+        "days_remaining": 95,
+        "key_algorithm": "RSA",
+        "key_size": 2048,
+        "curve": null,
+        "key_oid": "1.2.840.113549.1.1.1",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "signature_oid": "1.2.840.113549.1.1.11",
+        "signature_hash": "SHA-256",
+        "sha256_fingerprint": "57b48064f01ccad56eaa530b7c41954f3a742bd1b499ea5c4feb3cbacb0f698e",
+        "spki_sha256": "c3bdc3d6400c90389e403a1c3618cf3b3f56b3d3690a22dbe78bff3a8110d21a",
+        "is_ca": true,
+        "self_signed": false,
+        "san_dns": []
+      }
+    ],
+    "chain_source": "verified",
+    "negotiated_protocol": "TLSv1.2",
+    "negotiated_cipher": "ECDHE-RSA-AES128-GCM-SHA256",
+    "error": null
+  },
+  "ssh": null,
+  "http3": null,
+  "http_status": 200,
+  "http_headers": {
+    "server": "nginx/1.18.0 (Ubuntu)",
+    "content-type": "text/html"
+  },
+  "platforms": [
+    {
+      "key": "nginx",
+      "name": "nginx",
+      "layer": "web_server",
+      "version": "1.18.0",
+      "evidence": "server: nginx/1.18.0 (Ubuntu)",
+      "confidence": "high"
+    },
+    {
+      "key": "ubuntu",
+      "name": "Ubuntu",
+      "layer": "os",
+      "version": null,
+      "evidence": "server: nginx/1.18.0 (Ubuntu)",
+      "confidence": "high"
+    }
+  ],
+  "scanned_at": "2026-12-06T12:00:00Z",
+  "duration_ms": 1880,
+  "error": null
+}

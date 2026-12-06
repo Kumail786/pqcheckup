@@ -1,0 +1,188 @@
+"""Every page renders, uses only local assets and follows the copy rules."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from pqcheckup.risk import grading
+from pqcheckup.web import content
+from tests.web.conftest import Web
+
+TEMPLATES = Path(__file__).resolve().parents[2] / "pqcheckup" / "web" / "templates"
+STATIC = Path(__file__).resolve().parents[2] / "pqcheckup" / "web" / "static"
+
+PAGES = {
+    "/": "Is your website ready for post-quantum encryption?",
+    "/code": "Check your code",
+    "/audit": "Get a full audit",
+    "/audit/thanks": "Thank you",
+    "/opt-out": "Opt out of scanning",
+    "/about": "How Post-Quantum Checkup works",
+    "/terms": "Terms of use",
+    "/privacy": "Privacy notice",
+}
+
+
+@pytest.mark.parametrize(("path", "heading"), sorted(PAGES.items()))
+def test_pages_render(web: Web, path: str, heading: str) -> None:
+    response = web.client.get(path)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert heading in response.text
+    assert '<link rel="stylesheet" href="/static/app.css">' in response.text
+    assert '<script src="/static/app.js" defer></script>' in response.text
+
+
+@pytest.mark.parametrize(
+    ("path", "ctype"),
+    [
+        ("/static/app.css", "text/css"),
+        ("/static/app.js", "javascript"),
+        ("/static/favicon.svg", "image/svg+xml"),
+        ("/static/report.css", "text/css"),
+        ("/robots.txt", "text/plain"),
+        ("/.well-known/security.txt", "text/plain"),
+        ("/healthz", "application/json"),
+    ],
+)
+def test_assets_and_text_endpoints(web: Web, path: str, ctype: str) -> None:
+    response = web.client.get(path)
+    assert response.status_code == 200
+    assert ctype in response.headers["content-type"]
+
+
+def test_landing_explains_in_three_lines(web: Web) -> None:
+    text = web.client.get("/").text
+    assert len(re.findall(r'<p class="lede">', text)) == 3
+    assert "Free, no sign-up" in text
+    for name in ('name="domain"', 'name="port"', 'name="ssh"', 'name="ssh_authorized"'):
+        assert name in text
+    assert "I own this host or am authorized to test it" in text
+    assert 'name="situation"' in text and 'name="shelf_life"' in text
+    assert '<option value="443"' in text and '<option value="8443"' in text
+
+
+def test_robots_and_security_txt(web: Web) -> None:
+    robots = web.client.get("/robots.txt").text
+    for path in ("/r/", "/c/", "/api/"):
+        assert f"Disallow: {path}" in robots
+    sec = web.client.get("/.well-known/security.txt").text
+    assert re.search(r"^Contact: \S+", sec, re.M)
+    assert re.search(r"^Expires: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", sec, re.M)
+
+
+def test_security_txt_uses_contact_email(make_web) -> None:  # type: ignore[no-untyped-def]
+    web = make_web(contact_email="security@pqcheckup.example")
+    assert (
+        "Contact: mailto:security@pqcheckup.example"
+        in web.client.get("/.well-known/security.txt").text
+    )
+
+
+@pytest.mark.parametrize("path", ["/terms", "/privacy"])
+def test_legal_pages_marked_draft(web: Web, path: str) -> None:
+    assert "Draft — legal review pending" in web.client.get(path).text
+
+
+def test_about_renders_rubric_and_probes(web: Web) -> None:
+    text = web.client.get("/about").text
+    base = grading.RUBRIC_BASE or content.RUBRIC_FALLBACK["base"]
+    caps = grading.RUBRIC_CAPS or content.RUBRIC_FALLBACK["caps"]
+    first_base = next(iter(base[0].values()))
+    first_cap = next(iter(caps[0].values()))
+    assert str(first_base) in text
+    assert str(first_cap) in text
+    assert "pqcheckup/0.1.0 (post-quantum readiness check; +http://localhost:8080/about)" in text
+    assert "SSH-2.0-pqcheckup_0.1.0" in text
+    if content.scanning_doc_table() is None:
+        for name, _, _ in content.PROBES:
+            assert name in text
+
+
+def test_about_lists_scanner_ips(make_web) -> None:  # type: ignore[no-untyped-def]
+    web = make_web(scanner_ips=("198.51.100.7",))
+    assert "198.51.100.7" in web.client.get("/about").text
+
+
+def test_scanning_doc_table_parser(tmp_path: Path) -> None:
+    doc = tmp_path / "scanning.md"
+    doc.write_text(
+        "# Scanning\n\n## Probe sequence\n\n| # | Probe | Sent |\n|---|---|---|\n"
+        "| 1 | `control:x25519` | **TLS 1.3** hello |\n| 2 | version | <b>x</b> |\n\nAfter.\n",
+        encoding="utf-8",
+    )
+    parsed = content.scanning_doc_table(doc)
+    assert parsed is not None
+    headers, rows = parsed
+    assert headers == ["#", "Probe", "Sent"]
+    assert rows[0] == ["1", "control:x25519", "TLS 1.3 hello"]
+    assert content.scanning_doc_table(tmp_path / "missing.md") is None
+
+
+def test_not_found_is_friendly_html(web: Web) -> None:
+    response = web.client.get("/no/such/page")
+    assert response.status_code == 404
+    assert "Page not found" in response.text
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_no_api_docs_exposed(web: Web, path: str) -> None:
+    assert web.client.get(path).status_code == 404
+
+
+def test_no_prices_on_public_pages(web: Web) -> None:
+    for path in ("/", "/about", "/code", "/terms", "/privacy"):
+        assert "$" not in web.client.get(path).text, path
+
+
+def test_never_claims_quantum_safe(web: Web) -> None:
+    for path in PAGES:
+        assert "quantum-safe" not in web.client.get(path).text.lower(), path
+
+
+# --------------------------------------------------------------------------- static analysis
+TEMPLATE_FILES = sorted(TEMPLATES.glob("*.html"))
+
+
+def test_expected_templates_exist() -> None:
+    names = {p.name for p in TEMPLATE_FILES}
+    assert {
+        "base.html",
+        "index.html",
+        "result.html",
+        "code.html",
+        "code_result.html",
+        "audit.html",
+        "audit_thanks.html",
+        "optout.html",
+        "about.html",
+        "terms.html",
+        "privacy.html",
+        "error.html",
+    } <= names
+
+
+@pytest.mark.parametrize("path", TEMPLATE_FILES, ids=lambda p: p.name)
+def test_templates_have_no_external_or_inline_code(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    lowered = text.lower()
+    assert '<script src="http' not in lowered
+    assert not re.search(r"<script(?![^>]*\bsrc=\"/static/)", lowered), "inline script"
+    assert not re.search(r"<link[^>]+href=\"(https?:)?//", lowered), "external stylesheet/link"
+    assert "@import" not in lowered
+    assert "<style" not in lowered, "inline <style> breaks style-src 'self'"
+    assert not re.search(r"\sstyle=", lowered), "inline style attribute"
+    assert not re.search(r"\son[a-z]+=", lowered), "inline event handler"
+    assert "|safe" not in text.replace(" ", ""), "only the report fragment may be marked safe"
+    assert "autoescape false" not in lowered
+
+
+def test_static_assets_are_self_contained() -> None:
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    assert "@import" not in css and "url(http" not in css and "//fonts" not in css
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "http://" not in js and "https://" not in js
+    assert "eval(" not in js and "innerHTML" not in js

@@ -1,0 +1,256 @@
+# Expected findings for tests/fixtures/code/python (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_libs.py"
+line = 7
+rule = "PY-PYCRYPTODOME-RSA"
+severity = "critical"
+
+[[expect]]
+file = "tp_libs.py"
+line = 8
+rule = "PY-PYCRYPTODOME-RSA"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.py"
+line = 9
+rule = "PY-PYCRYPTODOME-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_libs.py"
+line = 10
+rule = "PY-PYCRYPTODOME-ECC"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.py"
+line = 11
+rule = "PY-RSA-PKG"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.py"
+line = 12
+rule = "PY-ECDSA-PKG"
+severity = "medium"
+
+[[expect]]
+file = "tp_libs.py"
+line = 13
+rule = "PY-PARAMIKO-KEY"
+severity = "critical"
+
+[[expect]]
+file = "tp_libs.py"
+line = 14
+rule = "PY-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_libs.py"
+line = 15
+rule = "PY-ECB"
+severity = "high"
+
+[[expect]]
+file = "tp_pq.py"
+line = 4
+rule = "PY-PQ-MLKEM"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.py"
+line = 5
+rule = "PY-PQ-MLDSA"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.py"
+line = 6
+rule = "PY-PQ-MLKEM"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.py"
+line = 7
+rule = "PY-PQ-PRESTANDARD"
+severity = "low"
+
+[[expect]]
+file = "tp_pq.py"
+line = 8
+rule = "PY-PQ-PRESTANDARD"
+severity = "low"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 4
+rule = "PY-RSA-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 5
+rule = "PY-RSA-KEYGEN"
+severity = "critical"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 6
+rule = "PY-RSA-KEYGEN"
+severity = "critical"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 11
+rule = "PY-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 12
+rule = "PY-RSA-SIGN"
+severity = "medium"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 13
+rule = "PY-EC-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 14
+rule = "PY-ECDSA-SIGN"
+severity = "medium"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 15
+rule = "PY-ECDH"
+severity = "high"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 16
+rule = "PY-X25519"
+severity = "high"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 17
+rule = "PY-ED25519"
+severity = "medium"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 18
+rule = "PY-DH"
+severity = "high"
+
+[[expect]]
+file = "tp_pyca.py"
+line = 19
+rule = "PY-PYCA-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 6
+rule = "PY-HASHLIB-WEAK"
+severity = "medium"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 7
+rule = "PY-HASHLIB-WEAK"
+severity = "info"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 8
+rule = "PY-HASHLIB-WEAK"
+severity = "medium"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 9
+rule = "PY-SSL-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 10
+rule = "PY-SSL-LEGACY"
+severity = "high"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 11
+rule = "PY-SSL-GROUPS"
+severity = "high"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 12
+rule = "PY-JWT-RS256"
+severity = "medium"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 13
+rule = "PY-JWT-ES256"
+severity = "medium"
+
+[[expect]]
+file = "tp_stdlib.py"
+line = 14
+rule = "PY-JWT-NONE"
+severity = "critical"
+
+[[negative]]
+file = "tn_comments.py"
+case = "module docstring mentions rsa.generate_private_key and hashlib.md5"
+
+[[negative]]
+file = "tn_comments.py"
+case = "commented-out RSA-512 key generation"
+
+[[negative]]
+file = "tn_comments.py"
+case = "commented-out PROTOCOL_TLSv1"
+
+[[negative]]
+file = "tn_comments.py"
+case = "function docstring with jwt.encode RS256 and AES.MODE_ECB"
+
+[[negative]]
+file = "tn_strings.py"
+case = "DESCRIPTION constant is not DES"
+
+[[negative]]
+file = "tn_strings.py"
+case = "URL string with // and an API name"
+
+[[negative]]
+file = "tn_strings.py"
+case = "RSA/ECB/OAEP transform string is not ECB"
+
+[[negative]]
+file = "tn_safe.py"
+case = "hashlib.sha256, AES-GCM, TLS 1.2 minimum, PROTOCOL_TLS_CLIENT"
+
+[[negative]]
+file = "tn_safe.py"
+case = "compute_md5sum helper is not hashlib"
+
+[[absent]]
+file = "tp_stdlib.py"
+line = 7
+rule = "PY-HASHLIB-WEAK"
+severity = "medium"

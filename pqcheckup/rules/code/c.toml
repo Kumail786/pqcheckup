@@ -1,0 +1,474 @@
+# C / C++ / Objective-C rules (OpenSSL 1.x and 3.x APIs, liboqs, libsodium, Windows CNG).
+# Written from the OpenSSL man pages and library documentation; see docs/rules.md.
+schema_version = 1
+
+[[rule]]
+id = "C-RSA-KEYGEN"
+title = "RSA key generation (OpenSSL)"
+languages = ["c"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa_generate_key", "evp_rsa_gen", "set_rsa_keygen_bits"]
+patterns = ['\bRSA_generate_key(?:_ex)?\s{0,3}\(\s{0,3}(?:[A-Za-z_][A-Za-z0-9_]{0,40}\s{0,3},\s{0,3})?(?P<key_size>\d{3,5})?', '\bEVP_RSA_gen\s{0,3}\(\s{0,3}(?P<key_size>\d{3,5})?', '\bEVP_PKEY_CTX_set_rsa_keygen_bits\s{0,3}\(\s{0,3}[A-Za-z_][A-Za-z0-9_>.-]{0,40}\s{0,3},\s{0,3}(?P<key_size>\d{3,5})?']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM or ML-DSA (OpenSSL 3.5+)."
+remediation = ["openssl.upgrade_35", "code.rsa_min_size"]
+references = ["https://docs.openssl.org/3.5/man3/EVP_PKEY_CTX_ctrl/"]
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "C-RSA-ENCRYPT"
+title = "RSA encryption (OpenSSL RSA_public_encrypt / EVP_PKEY_encrypt)"
+languages = ["c"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa_public_encrypt", "rsa_private_decrypt", "evp_pkey_encrypt", "evp_sealinit"]
+patterns = ['\b(?P<fn>RSA_public_encrypt|RSA_private_decrypt|EVP_PKEY_encrypt|EVP_SealInit)\s{0,3}\((?P<args>[^;]{0,300})']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM (OpenSSL 3.5+)."
+remediation = ["code.kex_to_mlkem", "openssl.upgrade_35"]
+[[rule.extract]]
+name = "padding"
+type = "str"
+source = "args"
+patterns = ['\b(RSA_NO_PADDING)\b']
+[[rule.when]]
+condition = "padding in ['RSA_NO_PADDING']"
+category = "WEAK"
+severity = "critical"
+message = "RSA without padding is insecure today, before any quantum computer. Use OAEP, then plan a move to ML-KEM."
+remediation = ["code.replace_weak_primitive", "code.kex_to_mlkem"]
+
+[[rule]]
+id = "C-RSA-SIGN"
+title = "RSA signature (OpenSSL RSA_sign)"
+languages = ["c"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsa_sign", "rsa_verify"]
+patterns = ['\bRSA_(?:sign|verify)\s{0,3}\(\s{0,3}(?P<hash>NID_[a-z0-9_]{2,20})?']
+message = "RSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (OpenSSL 3.5+)."
+remediation = ["openssl.upgrade_35"]
+[[rule.when]]
+condition = "hash in ['NID_md5', 'NID_sha1', 'NID_md5_sha1']"
+category = "WEAK"
+severity = "critical"
+message = "RSA signatures over {hash} can be forged today because the hash is broken. Use SHA-256 or stronger."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "C-EC-KEY"
+title = "Elliptic-curve key creation (OpenSSL)"
+languages = ["c"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ec_key_new_by_curve_name", "ec_group_new_by_curve_name", "evp_ec_gen", "set_ec_paramgen_curve_nid"]
+patterns = ['\b(?:EC_KEY_new_by_curve_name|EC_GROUP_new_by_curve_name)\s{0,3}\(\s{0,3}(?P<curve>NID_[A-Za-z0-9_]{2,40})?', '''\bEVP_EC_gen\s{0,3}\(\s{0,3}(?:"(?P<curve>[A-Za-z0-9-]{2,30})")?''', '\bEVP_PKEY_CTX_set_ec_paramgen_curve_nid\s{0,3}\([^,]{1,60},\s{0,3}(?P<curve>NID_[A-Za-z0-9_]{2,40})?']
+message = "Elliptic-curve keys can be broken by a future quantum computer. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures), available in OpenSSL 3.5+."
+remediation = ["openssl.upgrade_35"]
+[[rule.when]]
+condition = "curve matches '(?i)secp256k1'"
+algorithm = "secp256k1"
+
+[[rule]]
+id = "C-ECDSA-SIGN"
+title = "ECDSA signature (OpenSSL ECDSA_sign / ECDSA_do_sign)"
+languages = ["c"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["ecdsa_sign", "ecdsa_do_sign", "ecdsa_verify", "ecdsa_do_verify"]
+patterns = ['\bECDSA_(?:do_)?(?:sign|verify)\s{0,3}\(']
+message = "ECDSA signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA."
+remediation = ["openssl.upgrade_35"]
+
+[[rule]]
+id = "C-ECDH-DH"
+title = "ECDH / DH key agreement (OpenSSL)"
+languages = ["c"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["ecdh_compute_key", "dh_compute_key", "dh_generate_key", "dh_new", "evp_pkey_derive"]
+patterns = ['\b(?P<fn>ECDH_compute_key|DH_compute_key|DH_generate_key|DH_new|EVP_PKEY_derive_set_peer)\s{0,3}\(']
+message = "This key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM, or hybrid X25519MLKEM768 in TLS (OpenSSL 3.5+)."
+remediation = ["code.kex_to_mlkem", "openssl.upgrade_35"]
+[[rule.when]]
+condition = "fn matches '^DH_'"
+algorithm = "DH"
+
+[[rule]]
+id = "C-EVP-PKEY-ID"
+title = "Classical public-key algorithm selected by ID (EVP_PKEY_*)"
+languages = ["c"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "medium"
+algorithm = "RSA"
+keywords = ["evp_pkey_ctx_new_id"]
+patterns = ['\bEVP_PKEY_CTX_new_id\s{0,3}\(\s{0,3}EVP_PKEY_(?P<kt>RSA|RSA_PSS|EC|X25519|X448|ED25519|ED448|DH|DHX|DSA)\b']
+message = "EVP_PKEY_{kt} is a classical public-key algorithm that a future quantum computer can break. Plan a move to ML-KEM or ML-DSA (OpenSSL 3.5+)."
+remediation = ["openssl.upgrade_35"]
+[[rule.when]]
+condition = "kt in ['EC']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "kt in ['X25519']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X25519"
+[[rule.when]]
+condition = "kt in ['X448']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X448"
+[[rule.when]]
+condition = "kt in ['ED25519']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "kt in ['ED448']"
+category = "QV-SIG"
+algorithm = "Ed448"
+[[rule.when]]
+condition = "kt in ['DH', 'DHX']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+[[rule.when]]
+condition = "kt in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use ECDSA or Ed25519 now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "C-EVP-PKEY-NAME"
+title = "Public-key algorithm selected by name (OpenSSL 3 EVP_PKEY_CTX_new_from_name / EVP_PKEY_Q_keygen)"
+languages = ["c"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["evp_pkey_ctx_new_from_name", "evp_pkey_q_keygen"]
+patterns = ['''\b(?:EVP_PKEY_CTX_new_from_name|EVP_PKEY_Q_keygen)\s{0,3}\([^;"]{0,80}"(?P<kt>RSA|RSA-PSS|EC|X25519|X448|ED25519|ED448|DH|DHX|DSA|ML-KEM-512|ML-KEM-768|ML-KEM-1024|ML-DSA-44|ML-DSA-65|ML-DSA-87|SLH-DSA-[A-Za-z0-9-]{3,20})"''']
+message = "\"{kt}\" is a classical public-key algorithm that a future quantum computer can break. Plan a move to ML-KEM or ML-DSA (OpenSSL 3.5+)."
+remediation = ["openssl.upgrade_35"]
+[[rule.when]]
+condition = "kt in ['EC']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "kt in ['X25519', 'X448']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X25519"
+[[rule.when]]
+condition = "kt in ['ED25519', 'ED448']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "kt in ['DH', 'DHX']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+[[rule.when]]
+condition = "kt in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use ECDSA or Ed25519 now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "kt matches '^(?:ML|SLH)-'"
+category = "PQ"
+severity = "info"
+algorithm = "ML-KEM-768"
+message = "This code uses a NIST-standard post-quantum algorithm ({kt}). Good."
+remediation = []
+[[rule.when]]
+condition = "kt matches '^ML-DSA'"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "kt matches '^SLH-DSA'"
+algorithm = "SLH-DSA"
+[[rule.when]]
+condition = "kt in ['ML-KEM-512']"
+algorithm = "ML-KEM-512"
+[[rule.when]]
+condition = "kt in ['ML-KEM-1024']"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "kt in ['ML-DSA-44']"
+algorithm = "ML-DSA-44"
+[[rule.when]]
+condition = "kt in ['ML-DSA-87']"
+algorithm = "ML-DSA-87"
+
+[[rule]]
+id = "C-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1/MD4) via OpenSSL or CommonCrypto"
+languages = ["c"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5", "sha1", "md4"]
+patterns = ['\b(?:EVP_(?P<evp>md5|sha1|md4|md5_sha1)\s{0,3}\(\s{0,3}\)|(?P<low>MD5|SHA1|MD4)(?:_Init|_Update|_Final)?\s{0,3}\(|CC_(?P<cc>MD5|SHA1|MD4)(?:_Init|_Update|_Final)?\s{0,3}\()']
+message = "This hash is broken for security use (collisions can be created). If it protects anything, use SHA-256 or SHA-3; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "evp in ['sha1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "low in ['SHA1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "cc in ['SHA1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "evp in ['md4']"
+algorithm = "MD4"
+[[rule.when]]
+condition = "low in ['MD4']"
+algorithm = "MD4"
+[[rule.when]]
+condition = "cc in ['MD4']"
+algorithm = "MD4"
+
+[[rule]]
+id = "C-WEAK-CIPHER"
+title = "Broken cipher (DES, 3DES, RC4, RC2, Blowfish)"
+languages = ["c"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["evp_des", "evp_rc4", "evp_rc2", "evp_bf", "des_", "rc4", "kccalgorithmdes", "kccalgorithm3des", "kccalgorithmrc4"]
+patterns = ['\bEVP_(?P<evp>des_ede3|des_ede|des|rc4|rc2|bf)(?:_[a-z0-9]{2,12})?\s{0,3}\(\s{0,3}\)', '\b(?P<legacy>DES_ecb_encrypt|DES_ncbc_encrypt|DES_ede3_cbc_encrypt|DES_set_key|RC4_set_key|RC4)\s{0,3}\(', '\bkCCAlgorithm(?P<cc>DES|3DES|RC4|RC2|Blowfish|CAST)\b']
+message = "This cipher is broken or obsolete today, independent of quantum computers. Use AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "evp matches '^des_ede'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "legacy matches 'ede3'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "cc in ['3DES']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "evp in ['rc4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "legacy matches '^RC4'"
+algorithm = "RC4"
+[[rule.when]]
+condition = "cc in ['RC4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "evp in ['rc2']"
+algorithm = "RC2"
+[[rule.when]]
+condition = "cc in ['RC2']"
+algorithm = "RC2"
+[[rule.when]]
+condition = "evp in ['bf']"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "cc in ['Blowfish', 'CAST']"
+algorithm = "Blowfish"
+severity = "high"
+
+[[rule]]
+id = "C-ECB"
+title = "ECB block-cipher mode"
+languages = ["c"]
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "AES-ECB"
+keywords = ["_ecb", "kccoptionecbmode", "aes_ecb_encrypt"]
+patterns = ['\bEVP_aes_(?:128|192|256)_ecb\s{0,3}\(\s{0,3}\)', '\bAES_ecb_encrypt\s{0,3}\(', '\bkCCOptionECBMode\b']
+message = "ECB mode leaks patterns in the encrypted data. Use AES-GCM or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "C-TLS-LEGACY"
+title = "Legacy TLS/SSL version allowed (OpenSSL)"
+languages = ["c"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["set_min_proto_version", "sslv3_method", "tlsv1_method", "tlsv1_1_method", "sslv23_method"]
+patterns = ['\bSSL(?:_CTX)?_set_min_proto_version\s{0,3}\([^,]{1,60},\s{0,3}(?P<ver>SSL3_VERSION|TLS1_VERSION|TLS1_1_VERSION)\b', '\b(?P<ver>SSLv3_method|SSLv3_client_method|SSLv3_server_method|TLSv1_method|TLSv1_client_method|TLSv1_server_method|TLSv1_1_method|TLSv1_1_client_method|TLSv1_1_server_method)\s{0,3}\(']
+message = "{ver} allows an obsolete protocol version with known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions", "openssl.upgrade_35"]
+[[rule.when]]
+condition = "ver matches 'TLS1_1|TLSv1_1'"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "ver matches 'SSL'"
+algorithm = "SSLv3"
+
+[[rule]]
+id = "C-TLS-GROUPS"
+title = "TLS key-exchange groups pinned without a post-quantum group (OpenSSL)"
+languages = ["c"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["set1_groups", "set1_curves", "set_ecdh_auto", "set_tmp_ecdh"]
+patterns = ['''\bSSL(?:_CTX)?_set1_(?:groups|curves)_list\s{0,3}\([^,]{1,60},\s{0,3}"(?P<groups>[^"]{1,200})"''', '\bSSL(?:_CTX)?_set_tmp_ecdh\s{0,3}\(']
+message = "This call pins the TLS key-exchange groups to classical groups, which removes hybrid post-quantum key exchange. Use OpenSSL 3.5+ defaults or add X25519MLKEM768 first."
+remediation = ["openssl.upgrade_35", "config.openssl_cnf_groups"]
+[[rule.when]]
+condition = "groups matches '(?i)mlkem'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "The TLS group list includes a hybrid post-quantum group ({groups}). Good."
+remediation = []
+
+[[rule]]
+id = "C-LIBOQS"
+title = "liboqs post-quantum algorithm"
+languages = ["c"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["oqs_"]
+patterns = ['\bOQS_(?P<kind>KEM|SIG)_alg_(?P<alg>[a-z0-9_]{3,40})\b', '\bOQS_(?P<kind2>KEM|SIG)_(?P<alg2>ml_kem_\d{3,4}|ml_dsa_\d{2}|kyber_\d{3,4}|dilithium_\d)_(?:new|keypair|encaps|decaps|sign|verify)\b']
+message = "This code uses a post-quantum algorithm from liboqs. Good."
+remediation = []
+[[rule.when]]
+condition = "kind in ['SIG']"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "kind2 in ['SIG']"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "alg matches '^(?:kyber|dilithium|sphincs)'"
+severity = "low"
+algorithm = "Kyber-prestandard"
+message = "OQS {alg} is a pre-standard post-quantum algorithm. Update to the FIPS 203/204 names (ML-KEM / ML-DSA), which are not compatible with the drafts."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "alg2 matches '^(?:kyber|dilithium)'"
+severity = "low"
+algorithm = "Kyber-prestandard"
+message = "OQS {alg2} is a pre-standard post-quantum algorithm. Update to the FIPS 203/204 names (ML-KEM / ML-DSA), which are not compatible with the drafts."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "alg matches '^dilithium'"
+algorithm = "Dilithium-prestandard"
+[[rule.when]]
+condition = "alg2 matches '^dilithium'"
+algorithm = "Dilithium-prestandard"
+[[rule.when]]
+condition = "alg matches '^sphincs'"
+algorithm = "SPHINCS+-prestandard"
+
+[[rule]]
+id = "C-LIBSODIUM"
+title = "Curve25519 key exchange or Ed25519 signature (libsodium)"
+languages = ["c"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+keywords = ["crypto_box", "crypto_kx", "crypto_scalarmult", "crypto_sign"]
+patterns = ['\b(?P<fn>crypto_box_keypair|crypto_box_easy|crypto_box_seal|crypto_kx_keypair|crypto_scalarmult|crypto_sign_keypair|crypto_sign_detached)\s{0,3}\(']
+message = "libsodium {fn} uses Curve25519, which a future quantum computer can break. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "fn matches '^crypto_sign'"
+category = "QV-SIG"
+severity = "medium"
+algorithm = "Ed25519"
+
+[[rule]]
+id = "C-WINCNG"
+title = "Classical public-key algorithm (Windows CNG)"
+languages = ["c"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["bcrypt_", "ncrypt_"]
+patterns = ['\b(?:BCRYPT|NCRYPT)_(?P<alg>RSA|ECDSA_P256|ECDSA_P384|ECDSA_P521|ECDSA|ECDH_P256|ECDH_P384|ECDH_P521|ECDH|DH|DSA|MD5|SHA1|DES|3DES|RC4|RC2|MLKEM|MLDSA)_ALGORITHM\b']
+message = "The CNG algorithm {alg} can be broken by a future quantum computer. Plan a move to ML-KEM / ML-DSA (BCRYPT_MLKEM_ALGORITHM, BCRYPT_MLDSA_ALGORITHM)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "alg matches '^ECDSA'"
+category = "QV-SIG"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "alg matches '^ECDH'"
+category = "QV-KEX"
+severity = "high"
+algorithm = "ECDH"
+[[rule.when]]
+condition = "alg in ['DH']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+[[rule.when]]
+condition = "alg in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use ECDSA now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['MD5', 'SHA1']"
+category = "WEAK"
+algorithm = "MD5"
+message = "{alg} is broken for security use. Use SHA-256 or stronger."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['SHA1']"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg in ['DES', '3DES', 'RC4', 'RC2']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DES"
+message = "{alg} is broken or obsolete today. Use AES-GCM."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['3DES']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['RC4']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['RC2']"
+algorithm = "RC2"
+[[rule.when]]
+condition = "alg in ['MLKEM', 'MLDSA']"
+category = "PQ"
+severity = "info"
+algorithm = "ML-KEM-768"
+message = "This code uses a NIST-standard post-quantum algorithm (CNG {alg}). Good."
+remediation = []
+[[rule.when]]
+condition = "alg in ['MLDSA']"
+algorithm = "ML-DSA-65"

@@ -1,0 +1,82 @@
+# openssl.cnf rules (system_default / ssl_conf sections, [req], [CA_default]). Written from the
+# OpenSSL config(5) and SSL_CONF_cmd(3) documentation.
+schema_version = 1
+
+[[rule]]
+id = "CFG-OPENSSL-GROUPS-NO-PQ"
+kind = "config"
+config_types = ["openssl"]
+title = "openssl.cnf sets classical-only TLS groups"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+directive = ["Groups", "Curves"]
+check = "list_lacks_all"
+split = '[:/,\s]{1,5}'
+strip_chars = "?*"
+tokens = ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "DEFAULT"]
+message = "This Groups line replaces OpenSSL 3.5's default list and removes hybrid post-quantum key exchange for every program on this system. Delete it, or put X25519MLKEM768 first."
+remediation = ["config.openssl_cnf_groups", "openssl.upgrade_35"]
+references = ["https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/"]
+
+[[rule]]
+id = "CFG-OPENSSL-MINPROTOCOL"
+kind = "config"
+config_types = ["openssl"]
+title = "openssl.cnf allows legacy TLS/SSL versions"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "TLS1.0"
+directive = "MinProtocol"
+check = "value_matches"
+pattern = ['(?i)^(?:SSLv3|TLSv1|TLSv1\.0|TLSv1\.1|None)$']
+message = "MinProtocol allows TLS 1.0/1.1 or SSL system-wide. Set `MinProtocol = TLSv1.2` (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+
+[[rule]]
+id = "CFG-OPENSSL-SECLEVEL-LOW"
+kind = "config"
+config_types = ["openssl"]
+title = "openssl.cnf lowers the security level"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "SHA-1"
+directive = ["CipherString", "Ciphersuites"]
+check = "value_matches"
+pattern = ['(?i)@SECLEVEL=[01]\b']
+message = "SECLEVEL 0 or 1 lets OpenSSL accept SHA-1 signatures and 1024-bit keys. Use the default level (2) or higher."
+remediation = ["tls.disable_legacy_versions"]
+
+[[rule]]
+id = "CFG-OPENSSL-REQ-WEAK"
+kind = "config"
+config_types = ["openssl"]
+title = "openssl.cnf creates RSA keys smaller than 2048 bits"
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "RSA"
+directive = "default_bits"
+block = "req"
+check = "int_lt"
+threshold = 2048
+message = "`openssl req` will create RSA keys below 2048 bits, which are too small to be safe today. Set `default_bits = 3072` or more."
+remediation = ["code.rsa_min_size"]
+
+[[rule]]
+id = "CFG-OPENSSL-REQ-WEAK-MD"
+kind = "config"
+config_types = ["openssl"]
+title = "openssl.cnf signs with MD5 or SHA-1"
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "SHA-1"
+directive = "default_md"
+check = "value_matches"
+pattern = ['(?i)^(?:md5|md4|sha1)$']
+message = "Certificates and requests made with this config are signed with a broken hash. Set `default_md = sha256`."
+remediation = ["cert.replace_weak"]

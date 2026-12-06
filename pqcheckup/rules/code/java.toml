@@ -1,0 +1,399 @@
+# Java / Kotlin rules (JCA/JCE: KeyPairGenerator, Cipher, Signature, KeyAgreement, MessageDigest,
+# Mac, SSLContext/SSLParameters, Android KeyProperties, BouncyCastle, jjwt / java-jwt / nimbus).
+# Written from the JDK and library documentation; see docs/rules.md.
+schema_version = 1
+
+[[rule]]
+id = "JV-KPG-RSA"
+title = "RSA key generation (KeyPairGenerator)"
+languages = ["java"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["keypairgenerator", "keyproperties.key_algorithm_rsa"]
+patterns = ['''\bKeyPairGenerator\.getInstance\s{0,5}\(\s{0,5}"(?P<kt>RSA|RSASSA-PSS)"[^\n]{0,200}(?P<tail>(?:\n[^\n]{0,300}){0,6})''', '\bKeyPairGenerator\.getInstance\s{0,5}\(\s{0,5}KeyProperties\.KEY_ALGORITHM_RSA\b[^\n]{0,200}(?P<tail>(?:\n[^\n]{0,300}){0,6})']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM for encryption or ML-DSA for signatures (JDK 24+: KeyPairGenerator \"ML-KEM\" / \"ML-DSA\")."
+remediation = ["code.java.named_groups", "code.rsa_min_size"]
+references = ["https://docs.oracle.com/en/java/javase/24/docs/specs/security/standard-names.html"]
+[[rule.extract]]
+name = "key_size"
+type = "int"
+source = "tail"
+patterns = ['\.initialize\s{0,5}\(\s{0,5}(\d{3,5})\b', '\bRSAKeyGenParameterSpec\s{0,3}\(\s{0,3}(\d{3,5})\b', '\.setKeySize\s{0,3}\(\s{0,3}(\d{3,5})\b']
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "JV-KPG"
+title = "Elliptic-curve, EdDSA, XDH, DH or DSA key generation (KeyPairGenerator)"
+languages = ["java"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["keypairgenerator"]
+patterns = ['''\bKeyPairGenerator\.getInstance\s{0,5}\(\s{0,5}"(?P<kt>EC|Ed25519|Ed448|EdDSA|XDH|X25519|X448|DH|DiffieHellman|DSA)"''', '\bKeyPairGenerator\.getInstance\s{0,5}\(\s{0,5}KeyProperties\.KEY_ALGORITHM_(?P<kt>EC|XDH)\b']
+message = "This {kt} key can be broken by a future quantum computer. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures), available in JDK 24+."
+remediation = ["code.java.named_groups"]
+[[rule.when]]
+condition = "kt in ['XDH', 'X25519']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X25519"
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "kt in ['X448']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X448"
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "kt in ['DH', 'DiffieHellman']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "DH"
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "kt in ['Ed25519', 'EdDSA']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "kt in ['Ed448']"
+category = "QV-SIG"
+algorithm = "Ed448"
+[[rule.when]]
+condition = "kt in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and is broken by quantum computers. Use ECDSA or Ed25519 now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "JV-CIPHER-RSA"
+title = "RSA encryption (Cipher)"
+languages = ["java"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["cipher.getinstance"]
+patterns = ['''\bCipher\.getInstance\s{0,5}\(\s{0,5}"(?P<transform>RSA(?:/[A-Za-z0-9-]{1,20}/[A-Za-z0-9-]{1,60})?)"''']
+message = "RSA encryption ({transform}) protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem", "code.java.named_groups"]
+[[rule.when]]
+condition = "transform matches '(?i)nopadding'"
+category = "WEAK"
+severity = "critical"
+message = "RSA without padding ({transform}) is insecure today, before any quantum computer. Use OAEP, then plan a move to ML-KEM."
+remediation = ["code.replace_weak_primitive", "code.kex_to_mlkem"]
+
+[[rule]]
+id = "JV-CIPHER-ECB"
+title = "ECB block-cipher mode (Cipher)"
+languages = ["java"]
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "AES-ECB"
+keywords = ["cipher.getinstance"]
+patterns = ['''\bCipher\.getInstance\s{0,5}\(\s{0,5}"(?P<transform>AES|AES_(?:128|256)|(?:AES|AES_128|AES_256|DES|DESede|TripleDES|Blowfish|RC2)/ECB/[A-Za-z0-9]{1,20})"''']
+message = "The transformation \"{transform}\" uses ECB mode (a bare \"AES\" defaults to AES/ECB/PKCS5Padding), which leaks patterns in the data. Use AES/GCM/NoPadding."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "JV-CIPHER-WEAK"
+title = "Broken cipher (DES, 3DES, RC4, RC2, Blowfish)"
+languages = ["java"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["cipher.getinstance", "keygenerator.getinstance", "secretkeyspec"]
+patterns = ['''\b(?:Cipher|KeyGenerator|SecretKeyFactory)\.getInstance\s{0,5}\(\s{0,5}"(?P<alg>DES|DESede|TripleDES|RC4|ARCFOUR|RC2|Blowfish)(?:/[A-Za-z0-9]{1,20}/[A-Za-z0-9]{1,20})?"''', '''\bnew\s{1,3}SecretKeySpec\s{0,3}\([^;]{0,200},\s{0,3}"(?P<alg>DES|DESede|TripleDES|RC4|ARCFOUR|RC2|Blowfish)"''']
+message = "{alg} is broken or obsolete today, independent of quantum computers. Use AES/GCM/NoPadding or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['DESede', 'TripleDES']"
+algorithm = "3DES"
+[[rule.when]]
+condition = "alg in ['RC4', 'ARCFOUR']"
+algorithm = "RC4"
+[[rule.when]]
+condition = "alg in ['RC2']"
+algorithm = "RC2"
+[[rule.when]]
+condition = "alg in ['Blowfish']"
+algorithm = "Blowfish"
+severity = "high"
+
+[[rule]]
+id = "JV-SIGNATURE"
+title = "RSA / ECDSA / EdDSA signature (Signature)"
+languages = ["java"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["signature.getinstance"]
+patterns = ['''\bSignature\.getInstance\s{0,5}\(\s{0,5}"(?P<alg>[A-Za-z0-9]{0,12}with(?P<key>RSA|ECDSA|DSA|RSA/PSS|RSAandMGF1|PLAIN-ECDSA)|RSASSA-PSS|Ed25519|Ed448|EdDSA)"''']
+message = "{alg} signatures could be forged by a future quantum computer. Make the algorithm configurable so you can move to ML-DSA (JDK 24+: Signature \"ML-DSA\")."
+remediation = ["code.java.named_groups"]
+[[rule.when]]
+condition = "key in ['ECDSA', 'PLAIN-ECDSA']"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "alg in ['Ed25519', 'EdDSA']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "alg in ['Ed448']"
+algorithm = "Ed448"
+[[rule.when]]
+condition = "key in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA signatures ({alg}) are deprecated and broken by quantum computers. Use ECDSA or Ed25519 now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg matches '(?i)^(?:md5|md2|sha1)with'"
+category = "WEAK"
+severity = "critical"
+message = "{alg} signatures can be forged today because the hash is broken. Use SHA256withRSA or stronger, then plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "JV-KEYAGREEMENT"
+title = "ECDH / XDH / DH key agreement (KeyAgreement)"
+languages = ["java"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["keyagreement.getinstance"]
+patterns = ['''\bKeyAgreement\.getInstance\s{0,5}\(\s{0,5}"(?P<alg>ECDH|ECDHC|ECMQV|XDH|X25519|X448|DH|DiffieHellman)"''']
+message = "{alg} key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM (JDK 24+: KEM \"ML-KEM\")."
+remediation = ["code.kex_to_mlkem", "code.java.named_groups"]
+[[rule.when]]
+condition = "alg in ['XDH', 'X25519']"
+algorithm = "X25519"
+[[rule.when]]
+condition = "alg in ['X448']"
+algorithm = "X448"
+[[rule.when]]
+condition = "alg in ['DH', 'DiffieHellman']"
+algorithm = "DH"
+
+[[rule]]
+id = "JV-MESSAGEDIGEST-WEAK"
+title = "Weak hash (MD5/SHA-1) via MessageDigest"
+languages = ["java"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["messagedigest.getinstance", "digestutils"]
+patterns = ['''\bMessageDigest\.getInstance\s{0,5}\(\s{0,5}"(?P<alg>MD5|MD2|MD4|SHA-?1|SHA)"''', '\bDigestUtils\.(?P<alg>md5|sha1)(?:Hex)?\s{0,3}\(']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use SHA-256 or SHA-3; for checksums it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg matches '(?i)^sha'"
+algorithm = "SHA-1"
+[[rule.when]]
+condition = "alg in ['MD4']"
+algorithm = "MD4"
+
+[[rule]]
+id = "JV-MAC-WEAK"
+title = "HMAC with MD5 or SHA-1 (Mac)"
+languages = ["java"]
+category = "WEAK"
+severity = "low"
+confidence = "high"
+algorithm = "HMAC-SHA1"
+keywords = ["mac.getinstance"]
+patterns = ['''\bMac\.getInstance\s{0,5}\(\s{0,5}"(?P<alg>HmacMD5|HmacSHA1)"''']
+message = "{alg} is still considered safe for message authentication, but it is deprecated. Prefer HmacSHA256."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['HmacMD5']"
+algorithm = "HMAC-MD5"
+severity = "medium"
+
+[[rule]]
+id = "JV-TLS-LEGACY"
+title = "Legacy TLS/SSL version enabled (SSLContext / setEnabledProtocols)"
+languages = ["java"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["sslcontext.getinstance", "setenabledprotocols", "tlsversion"]
+patterns = ['''\bSSLContext\.getInstance\s{0,5}\(\s{0,5}"(?P<proto>SSLv3|SSL|TLSv1|TLSv1\.1)"''', '''\bsetEnabledProtocols\s{0,5}\([^)]{0,200}?"(?P<proto>SSLv3|TLSv1|TLSv1\.1)"''', '\bTlsVersion\.(?P<proto>TLS_1_0|TLS_1_1|SSL_3_0)\b']
+message = "{proto} is an obsolete protocol version with known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions", "code.java.named_groups"]
+[[rule.when]]
+condition = "proto in ['TLSv1.1', 'TLS_1_1']"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "proto in ['SSLv3', 'SSL', 'SSL_3_0']"
+algorithm = "SSLv3"
+
+[[rule]]
+id = "JV-TLS-NAMEDGROUPS"
+title = "TLS named groups pinned (setNamedGroups / jdk.tls.namedGroups)"
+languages = ["java"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["setnamedgroups", "jdk.tls.namedgroups"]
+patterns = ['''\bsetNamedGroups\s{0,5}\(\s{0,5}(?:new\s{1,3}String\s{0,3}\[\s{0,3}\]\s{0,3})?\{?\s{0,3}(?P<groups>"[^)}]{1,200})''', '''"jdk\.tls\.namedGroups"\s{0,3},\s{0,3}"(?P<groups>[^"]{1,200})"''']
+message = "This code pins the TLS key-exchange groups to classical-only groups ({groups}), which removes hybrid post-quantum key exchange. Add X25519MLKEM768 (JDK 26+) or remove the override."
+remediation = ["code.java.named_groups"]
+[[rule.when]]
+condition = "groups matches '(?i)mlkem'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "The TLS group list includes a hybrid post-quantum group."
+
+[[rule]]
+id = "JV-PQ"
+title = "Post-quantum algorithm (ML-KEM / ML-DSA / SLH-DSA)"
+languages = ["java"]
+category = "PQ"
+severity = "info"
+confidence = "high"
+algorithm = "ML-KEM-768"
+keywords = ["ml-kem", "ml-dsa", "slh-dsa", "mlkem", "mldsa", "slhdsa"]
+patterns = ['''\b(?:KeyPairGenerator|KEM|Signature|KeyFactory)\.getInstance\s{0,5}\(\s{0,5}"(?P<name>ML-KEM(?:-512|-768|-1024)?|ML-DSA(?:-44|-65|-87)?|SLH-DSA[A-Za-z0-9-]{0,30})"''', '\b(?P<name>MLKEMParameterSpec|MLDSAParameterSpec|SLHDSAParameterSpec|NamedParameterSpec\.ML_(?:KEM|DSA)_\d{2,4})\b']
+message = "This code uses a NIST-standard post-quantum algorithm ({name}). Good."
+remediation = []
+[[rule.when]]
+condition = "name matches '(?i)dsa'"
+algorithm = "ML-DSA-65"
+[[rule.when]]
+condition = "name matches '(?i)slh'"
+algorithm = "SLH-DSA"
+[[rule.when]]
+condition = "name matches '(?i)kem.?512'"
+algorithm = "ML-KEM-512"
+[[rule.when]]
+condition = "name matches '(?i)kem.?1024'"
+algorithm = "ML-KEM-1024"
+[[rule.when]]
+condition = "name matches '(?i)dsa.?44'"
+algorithm = "ML-DSA-44"
+[[rule.when]]
+condition = "name matches '(?i)dsa.?87'"
+algorithm = "ML-DSA-87"
+
+[[rule]]
+id = "JV-PQ-PRESTANDARD"
+title = "Pre-standard post-quantum algorithm (Kyber/Dilithium/SPHINCS+)"
+languages = ["java"]
+category = "PQ"
+severity = "low"
+confidence = "high"
+algorithm = "Kyber-prestandard"
+keywords = ["kyber", "dilithium", "sphincs"]
+patterns = ['''\.getInstance\s{0,5}\(\s{0,5}"(?P<name>Kyber[0-9]{0,4}|Dilithium[0-9]?|SPHINCSPlus|SPHINCS\+)"''', '\b(?P<name>KyberParameterSpec|DilithiumParameterSpec|SPHINCSPlusParameterSpec|KyberKeyPairGenerator|DilithiumSigner)\b']
+message = "{name} is a pre-standard version of a post-quantum algorithm. Update to the FIPS 203/204/205 names (ML-KEM / ML-DSA / SLH-DSA), which are not compatible with the drafts."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "name matches '(?i)dilithium'"
+algorithm = "Dilithium-prestandard"
+[[rule.when]]
+condition = "name matches '(?i)sphincs'"
+algorithm = "SPHINCS+-prestandard"
+
+[[rule]]
+id = "JV-JWT-RS256"
+title = "JWT signed with an RSA algorithm (RS256/PS256 family)"
+languages = ["java"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rs256", "rs384", "rs512", "ps256", "ps384", "ps512", "rsa256", "rsa384", "rsa512"]
+patterns = ['\bSignatureAlgorithm\.(?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512)\b', '\bJWSAlgorithm\.(?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512)\b', '\bJwts\.SIG\.(?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512)\b', '\bAlgorithm\.(?P<jwt_alg>RSA256|RSA384|RSA512)\s{0,3}\(']
+message = "{jwt_alg} tokens rely on RSA signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+
+[[rule]]
+id = "JV-JWT-ES256"
+title = "JWT signed with an elliptic-curve algorithm (ES256/EdDSA family)"
+languages = ["java"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["es256", "es384", "es512", "eddsa", "ecdsa256", "ecdsa384", "ecdsa512"]
+patterns = ['\bSignatureAlgorithm\.(?P<jwt_alg>ES256|ES384|ES512)\b', '\bJWSAlgorithm\.(?P<jwt_alg>ES256K|ES256|ES384|ES512|EdDSA|Ed25519)\b', '\bJwts\.SIG\.(?P<jwt_alg>ES256|ES384|ES512|EdDSA)\b', '\bAlgorithm\.(?P<jwt_alg>ECDSA256|ECDSA384|ECDSA512)\s{0,3}\(']
+message = "{jwt_alg} tokens rely on elliptic-curve signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg in ['EdDSA', 'Ed25519']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "jwt_alg in ['ES256K']"
+algorithm = "secp256k1"
+
+[[rule]]
+id = "JV-JWT-NONE"
+title = "JWT with the 'none' algorithm (no signature)"
+languages = ["java"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "JWT-none"
+keywords = ["none", "plainjwt", "unsecured"]
+patterns = ['\bSignatureAlgorithm\.NONE\b', '\bAlgorithm\.none\s{0,3}\(', '\bnew\s{1,3}PlainJWT\s{0,3}\(', '\bJwts\.parser\s{0,3}\(\s{0,3}\)\s{0,3}\.unsecured\s{0,3}\(']
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."
+remediation = ["code.jwt.alg_agility"]
+
+[[rule]]
+id = "JV-BC-LIGHTWEIGHT"
+title = "BouncyCastle lightweight RSA / EC / DH engine"
+languages = ["java"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["rsakeypairgenerator", "eckeypairgenerator", "rsaengine", "ecdhbasicagreement", "dhbasicagreement", "ecdsasigner", "ed25519signer", "x25519agreement"]
+patterns = ['\bnew\s{1,3}(?P<cls>RSAKeyPairGenerator|ECKeyPairGenerator|RSAEngine|ECDHBasicAgreement|DHBasicAgreement|ECDSASigner|Ed25519Signer|X25519Agreement)\s{0,3}\(']
+message = "The BouncyCastle class {cls} uses classical public-key cryptography that a future quantum computer can break. BouncyCastle 1.79+ also ships ML-KEM and ML-DSA; plan the move."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "cls in ['ECKeyPairGenerator', 'ECDSASigner']"
+algorithm = "ECDSA"
+category = "QV-SIG"
+[[rule.when]]
+condition = "cls in ['ECDHBasicAgreement']"
+algorithm = "ECDH"
+category = "QV-KEX"
+severity = "high"
+[[rule.when]]
+condition = "cls in ['DHBasicAgreement']"
+algorithm = "DH"
+category = "QV-KEX"
+severity = "high"
+[[rule.when]]
+condition = "cls in ['X25519Agreement']"
+algorithm = "X25519"
+category = "QV-KEX"
+severity = "high"
+[[rule.when]]
+condition = "cls in ['Ed25519Signer']"
+algorithm = "Ed25519"
+category = "QV-SIG"
+[[rule.when]]
+condition = "cls in ['RSAEngine']"
+category = "QV-KEX"
+severity = "high"

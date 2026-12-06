@@ -1,0 +1,54 @@
+# Post-Quantum Checkup on one Linux server: the app behind Caddy, which gets and renews HTTPS certificates.
+# Setup and deploys: deploy/vm/README.md. Run from the repository root, for example:
+#   docker compose --env-file /srv/pqcheckup/pqcheckup.env -f deploy/vm/compose.yaml up -d --build
+# One app container only: SQLite lives on the pqcheckup_data volume.
+name: pqcheckup
+
+services:
+  app:
+    build:
+      context: ../..
+    image: pqcheckup:local
+    restart: unless-stopped
+    env_file: ${PQCHECKUP_ENV_FILE:-/srv/pqcheckup/pqcheckup.env}
+    environment:
+      PQCHECKUP_ENV: production
+      PQCHECKUP_TRUST_PROXY: local
+      PQCHECKUP_DB_PATH: /data/pqcheckup.db
+    volumes:
+      - pqcheckup_data:/data
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PQCHECKUP_SITE_ADDRESS: ${PQCHECKUP_SITE_ADDRESS:?set PQCHECKUP_SITE_ADDRESS in the env file}
+      PQCHECKUP_ACME_EMAIL: ${PQCHECKUP_CONTACT_EMAIL:?set PQCHECKUP_CONTACT_EMAIL in the env file}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pqcheckup_data:
+  caddy_data:
+  caddy_config:

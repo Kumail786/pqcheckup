@@ -1,0 +1,152 @@
+# Expected findings for tests/fixtures/code/c (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_misc.c"
+line = 8
+rule = "C-LIBOQS"
+severity = "info"
+
+[[expect]]
+file = "tp_misc.c"
+line = 9
+rule = "C-LIBOQS"
+severity = "low"
+
+[[expect]]
+file = "tp_misc.c"
+line = 10
+rule = "C-LIBSODIUM"
+severity = "high"
+
+[[expect]]
+file = "tp_misc.c"
+line = 11
+rule = "C-WINCNG"
+severity = "medium"
+
+[[expect]]
+file = "tp_misc.c"
+line = 12
+rule = "C-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_misc.c"
+line = 13
+rule = "C-EVP-PKEY-NAME"
+severity = "info"
+
+[[expect]]
+file = "tp_misc.c"
+line = 14
+rule = "C-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 6
+rule = "C-RSA-KEYGEN"
+severity = "critical"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 7
+rule = "C-RSA-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 8
+rule = "C-RSA-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 9
+rule = "C-EC-KEY"
+severity = "medium"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 10
+rule = "C-ECDSA-SIGN"
+severity = "medium"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 11
+rule = "C-ECDH-DH"
+severity = "high"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 12
+rule = "C-EVP-PKEY-ID"
+severity = "high"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 13
+rule = "C-EVP-PKEY-NAME"
+severity = "critical"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 14
+rule = "C-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 15
+rule = "C-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 16
+rule = "C-ECB"
+severity = "high"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 17
+rule = "C-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_openssl.c"
+line = 18
+rule = "C-TLS-GROUPS"
+severity = "high"
+
+[[negative]]
+file = "tn_safe.c"
+case = "block comment RSA_generate_key 512"
+
+[[negative]]
+file = "tn_safe.c"
+case = "line comment EVP_md5"
+
+[[negative]]
+file = "tn_safe.c"
+case = "EVP_sha256 and AES-256-GCM"
+
+[[negative]]
+file = "tn_safe.c"
+case = "DES_ecb_encrypt in a string"
+
+[[negative]]
+file = "tn_safe.c"
+case = "URL string with //"
+
+[[negative]]
+file = "tn_safe.c"
+case = "TLS1_2_VERSION minimum"
+
+[[negative]]
+file = "tn_macro.h"
+case = "historical note in a comment"

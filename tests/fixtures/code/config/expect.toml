@@ -1,0 +1,242 @@
+# Expected findings for tests/fixtures/code/config (scanned as its own root, CONFIG context).
+# Same format as the language fixtures: [[expect]], [[negative]].
+
+[[expect]]
+file = "etc/ssh/crypto.conf"
+line = 2
+rule = "CFG-SSH-KEX-CLASSICAL-FIRST"
+severity = "medium"
+
+[[expect]]
+file = "etc/ssh/ssh_config"
+line = 2
+rule = "CFG-SSH-KEX-CLASSICAL-FIRST"
+severity = "medium"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 2
+rule = "CFG-SSH-KEX-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 2
+rule = "CFG-SSH-WEAK-KEX"
+severity = "high"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 3
+rule = "CFG-SSH-DSS"
+severity = "critical"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 3
+rule = "CFG-SSH-RSA-SHA1"
+severity = "high"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 4
+rule = "CFG-SSH-HOSTKEY-DSA-FILE"
+severity = "critical"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 5
+rule = "CFG-SSH-WEAK-CIPHERS"
+severity = "high"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 6
+rule = "CFG-SSH-WEAK-MACS"
+severity = "medium"
+
+[[expect]]
+file = "etc/ssh/sshd_config"
+line = 8
+rule = "CFG-SSH-KEX-PQ-REMOVED"
+severity = "high"
+
+[[expect]]
+file = "nginx/nginx.conf"
+line = 4
+rule = "CFG-NGINX-LEGACY-PROTOCOL"
+severity = "high"
+
+[[expect]]
+file = "nginx/nginx.conf"
+line = 5
+rule = "CFG-NGINX-CURVE-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "nginx/nginx.conf"
+line = 6
+rule = "CFG-NGINX-WEAK-CIPHERS"
+severity = "high"
+
+[[expect]]
+file = "nginx/nginx.conf"
+line = 10
+rule = "CFG-NGINX-GROUPS-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "apache/httpd.conf"
+line = 3
+rule = "CFG-APACHE-LEGACY-PROTOCOL"
+severity = "high"
+
+[[expect]]
+file = "apache/httpd.conf"
+line = 4
+rule = "CFG-APACHE-WEAK-CIPHERS"
+severity = "high"
+
+[[expect]]
+file = "apache/httpd.conf"
+line = 5
+rule = "CFG-APACHE-GROUPS-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "haproxy.cfg"
+line = 2
+rule = "CFG-HAPROXY-CURVES-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "haproxy.cfg"
+line = 3
+rule = "CFG-HAPROXY-LEGACY-PROTOCOL"
+severity = "high"
+
+[[expect]]
+file = "haproxy.cfg"
+line = 4
+rule = "CFG-HAPROXY-WEAK-CIPHERS"
+severity = "high"
+
+[[expect]]
+file = "haproxy.cfg"
+line = 7
+rule = "CFG-HAPROXY-BIND-CURVES-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "openssl.cnf"
+line = 10
+rule = "CFG-OPENSSL-MINPROTOCOL"
+severity = "high"
+
+[[expect]]
+file = "openssl.cnf"
+line = 11
+rule = "CFG-OPENSSL-GROUPS-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "openssl.cnf"
+line = 12
+rule = "CFG-OPENSSL-SECLEVEL-LOW"
+severity = "high"
+
+[[expect]]
+file = "openssl.cnf"
+line = 15
+rule = "CFG-OPENSSL-REQ-WEAK"
+severity = "critical"
+
+[[expect]]
+file = "openssl.cnf"
+line = 16
+rule = "CFG-OPENSSL-REQ-WEAK-MD"
+severity = "critical"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 1
+rule = "CFG-TF-ALB-DEFAULT-POLICY"
+severity = "high"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 15
+rule = "CFG-TF-ALB-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 20
+rule = "CFG-TF-APIGW-NO-PQ"
+severity = "high"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 23
+rule = "CFG-TF-APIGW-DEFAULT-POLICY"
+severity = "medium"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 31
+rule = "CFG-TF-CLOUDFRONT-OLD-TLS"
+severity = "high"
+
+[[expect]]
+file = "terraform/main.tf"
+line = 37
+rule = "CFG-TF-TLS-KEY-RSA-SMALL"
+severity = "critical"
+
+[[negative]]
+file = "tn/nginx.conf"
+case = "TLS 1.2/1.3 only, hybrid group first, safe cipher list, commented legacy line"
+
+[[negative]]
+file = "tn/nginx.conf"
+case = "ssl_conf_command with ?X25519MLKEM768/X25519 tuple syntax"
+
+[[negative]]
+file = "tn/nginx.conf"
+case = "templated {{ nginx_curves }} value is not judged"
+
+[[negative]]
+file = "tn/sshd_config"
+case = "PQ-first KexAlgorithms list and +sntrup append"
+
+[[negative]]
+file = "tn/sshd_config"
+case = "-ssh-rsa,ssh-dss removes algorithms"
+
+[[negative]]
+file = "tn/sshd_config"
+case = "modern ciphers, MACs and Ed25519 host key"
+
+[[negative]]
+file = "tn/openssl.cnf"
+case = "Groups with ?X25519MLKEM768, TLS 1.2 minimum, SECLEVEL=2"
+
+[[negative]]
+file = "tn/openssl.cnf"
+case = "[req] 3072-bit keys and sha256"
+
+[[negative]]
+file = "tn/main.tf"
+case = "PQ ssl_policy on HTTPS listener"
+
+[[negative]]
+file = "tn/main.tf"
+case = "HTTP listener needs no ssl_policy"
+
+[[negative]]
+file = "tn/main.tf"
+case = "ssl_policy from a variable is not judged"
+
+[[negative]]
+file = "tn/main.tf"
+case = "API Gateway PQ policy and 4096-bit tls_private_key"

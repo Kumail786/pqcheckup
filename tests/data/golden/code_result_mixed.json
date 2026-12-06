@@ -1,0 +1,252 @@
+{
+  "root_label": "acme-payments",
+  "stats": {
+    "files_seen": 64,
+    "files_scanned": 31,
+    "files_skipped": {
+      "prose": 14,
+      "binary": 4,
+      "no_keyword": 15
+    },
+    "bytes_scanned": 184320,
+    "languages": {
+      "python": 27,
+      "config": 2,
+      "manifest": 2
+    },
+    "duration_ms": 412,
+    "truncated": false
+  },
+  "findings": [
+    {
+      "id": "ce5cd3362fc4a6ce",
+      "rule_id": "KEY-PRIVATE-COMMITTED",
+      "title": "Private key committed to the repository",
+      "category": "SECRET",
+      "severity": "critical",
+      "confidence": "high",
+      "context": "prod",
+      "target": "acme-payments",
+      "location": {
+        "path": "deploy/certs/server.key",
+        "line": 1,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "RSA",
+      "message": "An unencrypted private key is stored in the repository. Anyone with read access can impersonate this service. Remove it, rotate the key and rewrite history.",
+      "evidence": {
+        "label": "RSA PRIVATE KEY",
+        "fingerprint_sha256": "41e51f5a0287ce90a35b3cf1e96b84c6cf58974990e58cbe02da70120e56b6be"
+      },
+      "snippet": null,
+      "remediation_ids": [
+        "code.private_key_committed"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "8199a15f869c6529",
+      "rule_id": "KEY-WEAK",
+      "title": "Weak key: RSA-1024",
+      "category": "WEAK",
+      "severity": "critical",
+      "confidence": "high",
+      "context": "prod",
+      "target": "acme-payments",
+      "location": {
+        "path": "deploy/certs/server.key",
+        "line": 1,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "RSA",
+      "message": "RSA-1024 is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA.",
+      "evidence": {
+        "key_size": "1024",
+        "fingerprint_sha256": "41e51f5a0287ce90a35b3cf1e96b84c6cf58974990e58cbe02da70120e56b6be"
+      },
+      "snippet": null,
+      "remediation_ids": [
+        "code.rsa_min_size"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "ba74c1a2e6ac85bc",
+      "rule_id": "PY-JWT-RS256",
+      "title": "JWT signed with RS256",
+      "category": "QV-SIG",
+      "severity": "medium",
+      "confidence": "high",
+      "context": "prod",
+      "target": "acme-payments",
+      "location": {
+        "path": "app/auth/tokens.py",
+        "line": 42,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "RSA",
+      "message": "RS256 tokens rely on RSA signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later.",
+      "evidence": {
+        "jwt_alg": "RS256"
+      },
+      "snippet": "token = jwt.encode(claims, PRIVATE_KEY, algorithm=\"RS256\")",
+      "remediation_ids": [
+        "code.jwt.alg_agility"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "7578c08c01231384",
+      "rule_id": "CFG-NGINX-CURVE-NO-PQ",
+      "title": "nginx pins a classical-only key-exchange list",
+      "category": "QV-KEX",
+      "severity": "high",
+      "confidence": "high",
+      "context": "config",
+      "target": "acme-payments",
+      "location": {
+        "path": "deploy/nginx/site.conf",
+        "line": 14,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "X25519",
+      "message": "This line replaces OpenSSL's default group list and removes hybrid post-quantum key exchange, even on OpenSSL 3.5+.",
+      "evidence": {
+        "directive": "ssl_ecdh_curve",
+        "value": "X25519:prime256v1:secp384r1"
+      },
+      "snippet": "ssl_ecdh_curve X25519:prime256v1:secp384r1;",
+      "remediation_ids": [
+        "nginx.hybrid",
+        "openssl.upgrade_35"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "dbf5511b8cec0d25",
+      "rule_id": "DEP-QV",
+      "title": "Dependency provides quantum-vulnerable algorithms: cryptography",
+      "category": "QV-UNK",
+      "severity": "low",
+      "confidence": "medium",
+      "context": "manifest",
+      "target": "acme-payments",
+      "location": {
+        "path": "requirements.txt",
+        "line": 3,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "RSA",
+      "message": "This project depends on a library that offers RSA and elliptic-curve algorithms. Check how it is used before the 2030 deadlines.",
+      "evidence": {
+        "package": "cryptography",
+        "version": "46.0.3",
+        "ecosystem": "pypi"
+      },
+      "snippet": "cryptography==46.0.3",
+      "remediation_ids": [
+        "code.python.pyca_pq"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "6dba3b5bc2d19107",
+      "rule_id": "DEP-PYCA-PRE-PQ",
+      "title": "cryptography older than 47 (no ML-KEM / ML-DSA)",
+      "category": "HYGIENE",
+      "severity": "info",
+      "confidence": "high",
+      "context": "manifest",
+      "target": "acme-payments",
+      "location": {
+        "path": "requirements.txt",
+        "line": 3,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": null,
+      "message": "cryptography 47 and later include ML-KEM and ML-DSA. Upgrade before you start post-quantum work.",
+      "evidence": {
+        "package": "cryptography",
+        "version": "46.0.3"
+      },
+      "snippet": "cryptography==46.0.3",
+      "remediation_ids": [
+        "code.python.pyca_pq"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    },
+    {
+      "id": "e83be4dbfa2a0e2d",
+      "rule_id": "PY-RSA-KEYGEN",
+      "title": "RSA key generation (pyca/cryptography)",
+      "category": "WEAK",
+      "severity": "low",
+      "confidence": "high",
+      "context": "test",
+      "target": "acme-payments",
+      "location": {
+        "path": "tests/test_signing.py",
+        "line": 12,
+        "column": null,
+        "end_line": null
+      },
+      "algorithm": "RSA",
+      "message": "RSA-1024 is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA.",
+      "evidence": {
+        "key_size": "1024"
+      },
+      "snippet": "key = rsa.generate_private_key(public_exponent=65537, key_size=1024)",
+      "remediation_ids": [
+        "code.python.pyca_pq",
+        "code.rsa_min_size"
+      ],
+      "deadline_ids": [],
+      "risk_score": 0,
+      "urgent": false,
+      "tags": []
+    }
+  ],
+  "key_material": [
+    {
+      "path": "deploy/certs/server.key",
+      "line": 1,
+      "kind": "private_key",
+      "label": "RSA PRIVATE KEY",
+      "algorithm": "RSA",
+      "key_size": 1024,
+      "curve": null,
+      "encrypted": false,
+      "fingerprint_sha256": "41e51f5a0287ce90a35b3cf1e96b84c6cf58974990e58cbe02da70120e56b6be",
+      "not_after": null
+    }
+  ],
+  "manifests": [
+    "requirements.txt"
+  ],
+  "skipped_entries": [],
+  "errors": []
+}

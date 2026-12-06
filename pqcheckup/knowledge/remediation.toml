@@ -1,0 +1,1020 @@
+# Remediation knowledge base (IMPLEMENTATION_PLAN.md §7.1). Owner: workstream C.
+#
+# Content comes only from remediation_kb.md and code_scanning_rules.md (research date 2026-12-06),
+# plus direct observation on this machine where stated.
+#   verification = "V"  instructions checked against official documentation; ships as is.
+#   verification = "S"  from search summaries or assembled; the report adds
+#                        "Confirm in official docs before applying".
+#   "U" (unverified) entries never ship; the loader rejects them.
+# Snippets marked "assembled" in the notes ship with config_verification = "S".
+# {host} in `verify` is replaced with the scanned host when the fix applies to one host.
+#
+# platforms: PLATFORM_KEYS this advice is for; "*" marks a generic fallback.
+# applies_to: finding rule ids (endpoint ids from risk/endpoint_findings.py, or code rule ids).
+# effort: config | provider | upgrade | replace
+
+reviewed = 2026-12-06
+
+# ================================================================== generic TLS
+[[remediation]]
+id = "tls.generic_hybrid"
+title = "Turn on hybrid post-quantum key exchange (X25519MLKEM768)"
+platforms = ["*"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY"]
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Find out which TLS library your server uses. Ask your hosting provider if you do not run the server.",
+  "OpenSSL 3.5 and later offer X25519MLKEM768 by default. ML-KEM support first arrived in OpenSSL 3.5.",
+  "Remove any setting that lists key-exchange groups without X25519MLKEM768. Such a list replaces the library default.",
+  "Keep X25519 as a fallback for older clients. Do not go post-quantum-only yet.",
+]
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = ["macOS ships LibreSSL as `openssl`. Run the check with OpenSSL 3.5 or newer."]
+sources = [
+  { title = "OpenSSL 3.5 release notes", url = "https://openssl-library.org/news/openssl-3.5-notes" },
+  { title = "OpenSSL 3.5 SSL_CTX_set1_groups manual", url = "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod" },
+  { title = "RFC 10024: hybrid key agreement for TLS 1.3", url = "https://www.rfc-editor.org/info/rfc10024/" },
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+]
+
+[[remediation]]
+id = "tls.enable_tls13"
+title = "Turn on TLS 1.3"
+platforms = ["*"]
+applies_to = ["TLS-NO-TLS13"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Turn on TLS 1.3 in your web server, load balancer or CDN settings. Ask your provider if you cannot change it.",
+  "Keep TLS 1.2 on for older clients while you test.",
+  "Hybrid post-quantum key exchange is defined only for TLS 1.3 (RFC 10024). It cannot work until TLS 1.3 is on.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The TLS 1.3 row should say yes."]
+pitfalls = []
+sources = [
+  { title = "RFC 10024: hybrid key agreement for TLS 1.3", url = "https://www.rfc-editor.org/info/rfc10024/" },
+  { title = "Federal Register: EO 14306 (TLS 1.3 by 2 Jan 2030)", url = "https://www.federalregister.gov/documents/2025/06/11/2025-10804/sustaining-select-efforts-to-strengthen-the-nations-cybersecurity-and-amending-executive-order-13694" },
+]
+
+[[remediation]]
+id = "tls.disable_legacy_versions"
+title = "Turn off TLS 1.0 and TLS 1.1"
+platforms = ["*"]
+applies_to = ["TLS-LEGACY-VERSION", "CFG-NGINX-LEGACY-PROTOCOL", "CFG-OPENSSL-MINPROTOCOL"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Ask your hosting provider or CDN to turn off TLS 1.0 and TLS 1.1. If you run the server, change its allowed versions.",
+  "Keep TLS 1.2 and TLS 1.3 on.",
+  "First check whether any old clients you must support still need TLS 1.0 or 1.1.",
+]
+verify = ["Scan again with Post-Quantum Checkup. TLS 1.0 and TLS 1.1 should show as refused."]
+pitfalls = []
+sources = []
+
+[[remediation]]
+id = "openssl.upgrade_35"
+title = "Upgrade to OpenSSL 3.5 or newer"
+platforms = ["openssl"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13", "CFG-NGINX-CURVE-NO-PQ", "CFG-APACHE-GROUPS-NO-PQ", "CFG-OPENSSL-GROUPS-NO-PQ"]
+when = { platform = "openssl", version_lt = "3.5.0" }
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Your server reports an OpenSSL version older than 3.5. ML-KEM support first arrived in OpenSSL 3.5.",
+  "OpenSSL 3.5 and later offer X25519MLKEM768 by default, with no configuration.",
+  "OpenSSL usually comes with your operating system. Upgrading the operating system is often the simplest route.",
+  "Restart every service that uses OpenSSL after the upgrade.",
+]
+verify = ["openssl version", "openssl list -tls1_3 -tls-groups"]
+pitfalls = ["On OpenSSL 3.0, the only route is the oqs-provider add-on. NGINX calls it experimental and not for production."]
+sources = [
+  { title = "OpenSSL 3.5 release notes", url = "https://openssl-library.org/news/openssl-3.5-notes" },
+  { title = "OpenSSL 3.5 SSL_CTX_set1_groups manual", url = "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod" },
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+]
+
+# ================================================================== web servers and proxies
+[[remediation]]
+id = "nginx.hybrid"
+title = "Turn on hybrid post-quantum key exchange in nginx"
+platforms = ["nginx"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13", "CFG-NGINX-CURVE-NO-PQ", "CFG-NGINX-GROUPS-NO-PQ", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Run `nginx -V` to see which OpenSSL nginx was built with. You need OpenSSL 3.5 or newer.",
+  "With OpenSSL 3.5 or newer, nginx needs no change unless an `ssl_ecdh_curve` line overrides the default.",
+  "Delete lines such as `ssl_ecdh_curve X25519:prime256v1:secp384r1;`. The default value `auto` uses OpenSSL's own list.",
+  "If you must keep an explicit list, use the line below. Then reload nginx.",
+]
+config = "ssl_ecdh_curve ?X25519MLKEM768/X25519:secp384r1:prime256v1;"
+config_lang = "nginx"
+config_verification = "V"
+verify = ["nginx -V", "openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = [
+  "`ssl_ecdh_curve X25519:prime256v1:secp384r1;` silently removes the hybrid group.",
+  "The `/` syntax in the line above needs OpenSSL 3.5 or newer.",
+  "macOS ships LibreSSL as `openssl`. Run the check with OpenSSL 3.5 or newer.",
+]
+sources = [
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+  { title = "nginx ngx_http_ssl_module", url = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html" },
+]
+
+[[remediation]]
+id = "apache.hybrid"
+title = "Turn on hybrid post-quantum key exchange in Apache httpd"
+platforms = ["apache"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13", "CFG-APACHE-GROUPS-NO-PQ", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Apache's mod_ssl uses the OpenSSL it is linked with. You need OpenSSL 3.5 or newer.",
+  "With OpenSSL 3.5 or newer, leave the group list unset. OpenSSL's default already includes X25519MLKEM768.",
+  "Remove `SSLOpenSSLConfCmd Curves` or `SSLOpenSSLConfCmd Groups` lines that leave out X25519MLKEM768.",
+  "If you must keep an explicit list, use the line below. Then reload Apache.",
+]
+config = "SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp256r1:secp384r1"
+config_lang = "apache"
+config_verification = "S"
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = ["The Apache docs show no post-quantum example. The line above is assembled from the directive and OpenSSL group names."]
+sources = [
+  { title = "Apache httpd mod_ssl (SSLOpenSSLConfCmd)", url = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html" },
+  { title = "OpenSSL 3.5 release notes", url = "https://openssl-library.org/news/openssl-3.5-notes" },
+]
+
+[[remediation]]
+id = "haproxy.hybrid"
+title = "Turn on hybrid post-quantum key exchange in HAProxy"
+platforms = ["haproxy"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "CFG-HAPROXY-CURVES-NO-PQ", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "HAProxy Enterprise 3.2+ and Community 3.3+ support hybrid post-quantum key exchange natively.",
+  "Community users need HAProxy's performance packages, which are built with AWS-LC.",
+  "Add the line below to the `global` section. Then reload HAProxy.",
+]
+config = "ssl-default-bind-curves X25519MLKEM768:X25519:P-256"
+config_lang = "haproxy"
+config_verification = "V"
+verify = ["haproxy -vv", "openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = [
+  "The connection from HAProxy to your backends stays classical unless the backends support it too.",
+  "Do not go post-quantum-only yet. Keep X25519 for older clients.",
+  "A TLS 1.3-only floor is optional. It breaks TLS 1.2 clients.",
+]
+sources = [{ title = "HAProxy blog: post-quantum cryptography with HAProxy", url = "https://cdn.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy" }]
+
+[[remediation]]
+id = "caddy.hybrid"
+title = "Keep Caddy's default post-quantum curves"
+platforms = ["caddy"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Look for a `curves` setting inside any `tls` block in your Caddyfile.",
+  "Caddy's documentation recommends not changing the default curves. Delete the setting to use them.",
+  "If you must keep a list, put `x25519mlkem768` first, as below.",
+]
+config = """tls {
+    curves x25519mlkem768 x25519 secp256r1
+}"""
+config_lang = "caddyfile"
+config_verification = "S"
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = ["Older Caddy builds may not include X25519MLKEM768 in the defaults. Run the check above after any change."]
+sources = [{ title = "Caddy docs: tls directive", url = "https://caddyserver.com/docs/caddyfile/directives/tls" }]
+
+[[remediation]]
+id = "traefik.hybrid"
+title = "Let Traefik use Go's post-quantum defaults"
+platforms = ["traefik"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "When `curvePreferences` is not set, Traefik uses Go's defaults. They include hybrid post-quantum key exchange.",
+  "Setting `curvePreferences` replaces those defaults. Remove it, or list the hybrid groups as below.",
+  "Traefik logs a warning when `curvePreferences` contains no post-quantum group.",
+]
+config = """tls:
+  options:
+    default:
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024"""
+config_lang = "yaml"
+config_verification = "V"
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = [
+  "Older configs that list only CurveP521, CurveP384 or X25519 turn post-quantum key exchange off.",
+  "SecP256r1MLKEM768 and SecP384r1MLKEM1024 need a Traefik built with Go 1.26 or newer.",
+]
+sources = [{ title = "Traefik docs: TLS options", url = "https://doc.traefik.io/traefik/reference/routing-configuration/http/tls/tls-options/" }]
+
+[[remediation]]
+id = "envoy.hybrid"
+title = "Keep X25519MLKEM768 in Envoy's curves"
+platforms = ["envoy"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-PQ-OBSOLETE-OFFERED"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Current Envoy builds with BoringSSL include X25519MLKEM768 in the default curves. Confirm this for your version.",
+  "Check that the runtime flag `envoy.reloadable_features.pqc_default_ecdh_curves` is not set to false.",
+  "If you set `ecdh_curves` explicitly, include X25519MLKEM768 as below.",
+]
+config = """common_tls_context:
+  tls_params:
+    ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]"""
+config_lang = "yaml"
+config_verification = "S"
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = ["Older Envoy releases, such as v1.28.5, defaulted to X25519 and P-256 only."]
+sources = [{ title = "Envoy: TLS architecture overview", url = "https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/security/ssl" }]
+
+[[remediation]]
+id = "iis.hybrid"
+title = "Turn on post-quantum key exchange in Windows (IIS)"
+platforms = ["iis", "windows"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Post-quantum key exchange is off by default in Windows. TLS 1.3 alone does not turn it on.",
+  "Install the update first. Windows Server 2025 needs KB5099536, released 14 Jul 2026.",
+  "Windows 11 24H2 and 25H2 need KB5089573. Windows 11 26H1 needs KB5095091.",
+  "In an elevated PowerShell, run the command below. Microsoft says `-Position 0` is important.",
+  "Check that no Group Policy overrides this setting.",
+]
+config = "Enable-TlsEccCurve -Name \"X25519_MLKEM768\" -Position 0"
+config_lang = "powershell"
+config_verification = "V"
+verify = ["openssl s_client -connect {host}:443 -tls1_3 -brief"]
+pitfalls = [
+  "Group Policy overrides this setting. Microsoft's FAQ does not name the policy.",
+  "In the check above, look for `Negotiated TLS1.3 group: X25519MLKEM768`.",
+]
+sources = [{ title = "Microsoft: Windows TLS 1.3 and PQC FAQ", url = "https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389" }]
+
+# ================================================================== CDNs and cloud
+[[remediation]]
+id = "cloudflare.pq"
+title = "Check Cloudflare's post-quantum settings"
+platforms = ["cloudflare"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-NO-TLS13", "TLS-CDN-ORIGIN-LEG"]
+effort = "provider"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Cloudflare has offered hybrid post-quantum key exchange at its edge since October 2022, over TLS 1.3.",
+  "If this site still shows classical key exchange or no TLS 1.3, check that TLS 1.3 is on in Cloudflare.",
+  "To turn it on: in the Cloudflare dashboard, open the Edge Certificates page and switch TLS 1.3 to On.",
+  "For the leg to your server, Automatic Key Exchange is on by default. See SSL/TLS > Overview > Configure.",
+  "Your origin server needs TLS 1.3 and X25519MLKEM768 for that leg to be post-quantum.",
+]
+verify = ["Scan your origin server with Post-Quantum Checkup, if it is reachable directly."]
+pitfalls = [
+  "Cloudflare's 'Post-quantum hybrid' requirement forces X25519MLKEM768. It breaks TLS 1.3 to origins without support.",
+  "Legacy middleboxes or manual curve settings at your origin can block the post-quantum leg.",
+]
+sources = [
+  { title = "Cloudflare docs: post-quantum cryptography", url = "https://developers.cloudflare.com/ssl/post-quantum-cryptography/" },
+  { title = "Cloudflare blog: automatic key exchange for origins", url = "https://blog.cloudflare.com/automatic-key-exchange-for-origins/" },
+  { title = "Cloudflare docs: TLS 1.3", url = "https://developers.cloudflare.com/ssl/edge-certificates/additional-options/tls-13/" },
+]
+
+[[remediation]]
+id = "fastly.origin_pq"
+title = "Turn on post-quantum key exchange from Fastly to your origin"
+platforms = ["fastly"]
+applies_to = ["TLS-CDN-ORIGIN-LEG", "TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED"]
+effort = "provider"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Fastly began offering post-quantum key exchange to visitors in April 2025. Most customers already have it.",
+  "For the leg from Fastly to your origin, turn it on for each TLS backend.",
+  "In the web interface: Origins > Hosts > Edit host > TLS > Advanced TLS options.",
+  "Set the maximum TLS version to 1.3, then set 'Enable post-quantum key exchange' to Yes.",
+  "With the API, CLI or Terraform, set `ssl_enable_pq_kex = true` on each backend. In VCL, use the line below.",
+]
+config = ".ssl_enable_pq_kex = yes;"
+config_lang = "vcl"
+config_verification = "V"
+verify = ["Scan your origin server with Post-Quantum Checkup, if it is reachable directly."]
+pitfalls = [
+  "Fastly said this would become the default for all customers, without an exact date. Check your current setting.",
+  "Fastly Compute services already use post-quantum key exchange to origins.",
+]
+sources = [{ title = "Fastly blog: post-quantum key exchange to origins", url = "https://www.fastly.com/blog/post-quantum-key-exchange-origins/" }]
+
+[[remediation]]
+id = "akamai.origin_pq"
+title = "Turn on post-quantum key exchange from Akamai to your origin"
+platforms = ["akamai"]
+applies_to = ["TLS-CDN-ORIGIN-LEG"]
+effort = "provider"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "In Property Manager, add the 'Post Quantum Cryptography (PQC) to Origin' behavior and turn Enable on.",
+  "In Terraform or JSON rules, the behavior is `pqcOrigin { enabled = true }`.",
+  "Your origin needs TLS 1.3 and X25519MLKEM768. The 'SNI TLS Extension' option in Origin Server provides TLS 1.3.",
+]
+verify = ["Scan your origin server with Post-Quantum Checkup, if it is reachable directly."]
+pitfalls = [
+  "Akamai sources disagree on availability; some say limited availability. Ask your account team.",
+  "Falling back to X25519 costs an extra round trip.",
+]
+sources = [
+  { title = "Akamai techdocs: PQC to Origin", url = "https://techdocs.akamai.com/property-mgr/docs/pqc-origin" },
+  { title = "Akamai Terraform: pqc_origin", url = "https://techdocs.akamai.com/terraform/docs/pqc_origin" },
+]
+
+[[remediation]]
+id = "aws.elb_pq_policy"
+title = "Switch your AWS load balancer to a post-quantum TLS policy"
+platforms = ["aws_elb"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-NO-TLS13", "CFG-TF-ALB-DEFAULT-POLICY", "CFG-TF-ALB-NO-PQ"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "AWS load balancers need a security policy with `-PQ-` in its name for post-quantum key exchange.",
+  "AWS recommends `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`. It is also the console default.",
+  "Change each HTTPS or TLS listener to that policy. Custom policies are not supported.",
+  "If you need FIPS, pick a `-FIPS-PQ-` policy. Those leave out X25519.",
+]
+config = "ssl_policy = \"ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09\""
+config_lang = "terraform"
+config_verification = "S"
+verify = ["Check the `tls_keyexchange` and `tls_protocol` fields in your load balancer logs."]
+pitfalls = ["The AWS CLI, CloudFormation and CDK default to `ELBSecurityPolicy-2016-08`, which has no post-quantum key exchange."]
+sources = [{ title = "AWS: Application Load Balancer security policies", url = "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html" }]
+
+[[remediation]]
+id = "aws.apigw_pq_policy"
+title = "Switch API Gateway to a post-quantum security policy"
+platforms = ["aws_apigw"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-NO-TLS13", "CFG-TF-APIGW-NO-PQ"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Regional and private REST APIs, and custom domains, need a security policy with `PQ` in its name.",
+  "Choose `SecurityPolicy_TLS13_1_2_PQ_2025_09`, or a PFS or FIPS variant that also contains `PQ`.",
+  "Set the same policy on the API and its custom domain. The custom domain's SNI decides which policy applies.",
+]
+verify = ["openssl s_client -groups X25519MLKEM768 -tls1_3 -connect {host}:443 </dev/null 2>/dev/null | grep Negotiated"]
+pitfalls = [
+  "The defaults, `TLS_1_0` for APIs and `TLS_1_2` for domains, are not post-quantum.",
+  "Edge-optimized APIs have no post-quantum policy in the AWS list.",
+]
+sources = [{ title = "AWS: API Gateway security policies", url = "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies-list.html" }]
+
+[[remediation]]
+id = "aws.cloudfront_pq"
+title = "Check CloudFront's post-quantum support"
+platforms = ["cloudfront"]
+applies_to = ["TLS-CDN-ORIGIN-LEG", "TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED"]
+effort = "provider"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "CloudFront offers X25519MLKEM768 and SecP256r1MLKEM768 to viewers over TLS 1.3, on all security policies.",
+  "If this site shows classical key exchange, check that TLS 1.3 is allowed for viewers.",
+  "We found no source on post-quantum key exchange from CloudFront to your origin. Ask AWS support.",
+]
+verify = ["Scan again with Post-Quantum Checkup after any change."]
+pitfalls = []
+sources = [{ title = "AWS: CloudFront supported protocols and ciphers", url = "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html" }]
+
+[[remediation]]
+id = "gcp.lb_pq"
+title = "Check your Google Cloud load balancer's SSL policy"
+platforms = ["gcp_lb"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-CDN-ORIGIN-LEG"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Google Cloud load balancers have post-quantum key exchange on by default since October 2026.",
+  "It is off only if your SSL policy sets `post-quantum-key-exchange` to `DEFERRED`. Remove that setting.",
+  "`DEFERRED` only delays the change until October 2027. After that it is always on.",
+  "This covers clients only. The leg from the load balancer to your backends is not post-quantum.",
+]
+verify = ["Scan again with Post-Quantum Checkup after any change."]
+pitfalls = []
+sources = [{ title = "Google Cloud: post-quantum TLS for load balancers", url = "https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls" }]
+
+[[remediation]]
+id = "azure.frontdoor_pq"
+title = "Check Azure Front Door's TLS key exchange policy"
+platforms = ["azure_front_door"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-CDN-ORIGIN-LEG"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Front Door's `Standard` key exchange policy includes X25519MLKEM768 and SecP256r1MLKEM768. It is the default.",
+  "The `Enhanced` policy excludes X25519-based groups but keeps SecP256r1MLKEM768.",
+  "A `Custom` policy can also add SecP384r1MLKEM1024.",
+  "This covers visitors to Front Door only. The leg to your origin is not covered.",
+]
+verify = ["Scan again with Post-Quantum Checkup after any change."]
+pitfalls = []
+sources = [{ title = "Azure Front Door: TLS key exchange policy", url = "https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy" }]
+
+[[remediation]]
+id = "vercel.pq"
+title = "Check Vercel's post-quantum support"
+platforms = ["vercel"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-CDN-ORIGIN-LEG"]
+effort = "provider"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Vercel has offered X25519MLKEM768 to inbound connections by default since 7 Nov 2025.",
+  "Outbound post-quantum key exchange depends on your runtime and the destination.",
+  "If this scan shows classical key exchange, ask Vercel support.",
+]
+verify = ["Scan again with Post-Quantum Checkup after any change."]
+pitfalls = []
+sources = [
+  { title = "Vercel docs: encryption", url = "https://vercel.com/docs/encryption" },
+  { title = "Vercel changelog: post-quantum crypto", url = "https://vercel.com/changelog/post-quantum-crypto" },
+]
+
+[[remediation]]
+id = "provider.ask_pq"
+title = "Ask your provider about post-quantum key exchange"
+platforms = ["*"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13", "TLS-PQ-LARGE-HELLO-FAIL", "TLS-CDN-ORIGIN-LEG", "SSH-KEX-CLASSICAL"]
+effort = "provider"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "We could not match this service to software we have exact steps for.",
+  "Ask your hosting provider, CDN or vendor whether they support X25519MLKEM768, and when.",
+  "Ask whether a firewall or load balancer in front of the server blocks large TLS handshakes.",
+  "For SSH servers, ask about `mlkem768x25519-sha256` or `sntrup761x25519-sha512` key exchange.",
+  "Share this report with them. It shows exactly what we tested.",
+]
+verify = ["Scan again with Post-Quantum Checkup after the change."]
+pitfalls = ["Larger post-quantum handshakes can exceed one network packet. Some old middleboxes mishandle them."]
+sources = [
+  { title = "Cloudflare blog: automatic key exchange for origins", url = "https://blog.cloudflare.com/automatic-key-exchange-for-origins/" },
+  { title = "HAProxy blog: post-quantum cryptography with HAProxy", url = "https://cdn.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy" },
+]
+
+# ================================================================== operating systems
+[[remediation]]
+id = "distro.ubuntu"
+title = "Upgrade Ubuntu to get OpenSSL 3.5"
+platforms = ["ubuntu"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Ubuntu 22.04 and 24.04 ship OpenSSL 3.0, which has no post-quantum key exchange.",
+  "Canonical has no plan to backport it to 24.04. Upgrade to Ubuntu 26.04 LTS.",
+  "Ubuntu 25.10 and 26.04 LTS use OpenSSL 3.5, with hybrid key exchange on by default.",
+  "Restart your web server after the upgrade.",
+]
+verify = ["openssl version"]
+pitfalls = ["Canonical's oqsprovider how-to is not meant for production."]
+sources = [
+  { title = "Ubuntu Discourse: post-quantum support in 26.04 LTS", url = "https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840" },
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+]
+
+[[remediation]]
+id = "distro.debian"
+title = "Upgrade Debian to get OpenSSL 3.5"
+platforms = ["debian"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "upgrade"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Debian 12 (bookworm) ships OpenSSL 3.0, which has no post-quantum key exchange.",
+  "Debian 13 (trixie) ships OpenSSL 3.5, which turns it on by default. Upgrade to Debian 13.",
+  "Restart your web server after the upgrade.",
+]
+verify = ["openssl version"]
+pitfalls = ["The oqs-provider route on Debian 12 is experimental and not for production."]
+sources = [
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+  { title = "Debian: openssl 3.5.5 trixie update", url = "https://release.debian.org/proposed-updates/trixie_diffs/openssl_3.5.5-1~deb13u2.debdiff" },
+]
+
+[[remediation]]
+id = "distro.rhel"
+title = "Turn on the post-quantum crypto policy on RHEL"
+platforms = ["rhel"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "RHEL 9 before 9.7, and RHEL 10.0, cannot offer post-quantum key exchange in the system OpenSSL.",
+  "On RHEL 9.7 or later, run the command below, then restart services.",
+  "RHEL 10.1 and later prefer hybrid ML-KEM by default. Check that the `NO-PQ` subpolicy is not set.",
+]
+config = "sudo update-crypto-policies --set DEFAULT:PQ"
+config_lang = "shell"
+config_verification = "S"
+verify = ["update-crypto-policies --show"]
+pitfalls = []
+sources = [
+  { title = "Red Hat: post-quantum cryptography in RHEL", url = "https://access.redhat.com/security/pqc/rhel" },
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+]
+
+[[remediation]]
+id = "distro.amazon_linux"
+title = "Turn on the post-quantum crypto policy on Amazon Linux 2023"
+platforms = ["amazon_linux"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "On Amazon Linux 2023, post-quantum key exchange is opt-in. You need release 2023.12 or later.",
+  "Run the commands below, then restart your services.",
+]
+config = """sudo dnf -y install crypto-policies-scripts
+sudo dnf -y update crypto-policies crypto-policies-scripts
+sudo update-crypto-policies --set DEFAULT:PQ"""
+config_lang = "shell"
+config_verification = "V"
+verify = ["update-crypto-policies --show"]
+pitfalls = [
+  "The check above should print `DEFAULT:PQ`.",
+  "`FIPS:PQ` is also valid if you need FIPS mode.",
+]
+sources = [{ title = "AWS: Amazon Linux 2023 post-quantum crypto policies", url = "https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html" }]
+
+[[remediation]]
+id = "distro.alpine"
+title = "Upgrade Alpine to get OpenSSL 3.5"
+platforms = ["alpine"]
+applies_to = ["TLS-KEX-CLASSICAL", "TLS-PQ-NOT-PREFERRED", "TLS-PQ-OBSOLETE-ONLY", "TLS-NO-TLS13"]
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Alpine 3.21 ships OpenSSL 3.3, which has no post-quantum key exchange.",
+  "Alpine 3.22 ships OpenSSL 3.5, which turns it on by default. Upgrade to Alpine 3.22.",
+  "Rebuild your container images on the new base image.",
+]
+verify = ["openssl version"]
+pitfalls = []
+sources = [
+  { title = "Alpine packages: openssl (v3.22)", url = "https://pkgs.alpinelinux.org/packages?name=openssl&branch=v3.22&repo=main&arch=x86_64" },
+  { title = "NGINX blog: PQC support in NGINX", url = "https://blog.nginx.org/blog/pqc-nginx" },
+]
+
+# ================================================================== certificates
+[[remediation]]
+id = "cert.no_public_pq_yet"
+title = "Certificates: nothing to change today"
+platforms = ["*"]
+applies_to = ["CERT-QV-SIG", "CERT-FILE-QV-SIG"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Nothing to change today. No browser-trusted post-quantum certificate exists yet.",
+  "Make sure certificate renewal is automated, for example with ACME.",
+  "Keep a list of your certificates and keys. You will need it when post-quantum certificates arrive.",
+  "For internal systems, you can test ML-DSA certificates with OpenSSL 3.5 or pyca/cryptography 49.",
+]
+verify = []
+pitfalls = []
+sources = [
+  { title = "OpenSSL 3.5 release notes (ML-DSA for internal X.509)", url = "https://openssl-library.org/news/openssl-3.5-notes" },
+  { title = "Cloudflare docs: post-quantum cryptography", url = "https://developers.cloudflare.com/ssl/post-quantum-cryptography/" },
+  { title = "pyca/cryptography changelog", url = "https://cryptography.io/en/latest/changelog/" },
+]
+
+[[remediation]]
+id = "cert.replace_weak"
+title = "Replace the weak certificate"
+platforms = ["*"]
+applies_to = ["CERT-WEAK", "CERT-FILE-WEAK"]
+effort = "replace"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Ask your certificate provider for a new certificate. Install it, then remove the old one.",
+  "Use at least RSA-2048 or ECDSA P-256, signed with SHA-256 or stronger.",
+  "Also replace any intermediate certificate in the chain that uses a weak key or SHA-1.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The weak-certificate finding should be gone."]
+pitfalls = []
+sources = [{ title = "NIST IR 8547 (SHA-1 deprecated)", url = "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" }]
+
+[[remediation]]
+id = "cert.fix_invalid"
+title = "Fix the certificate error"
+platforms = ["*"]
+applies_to = ["CERT-EXPIRED", "CERT-NOT-YET-VALID", "CERT-UNTRUSTED", "CERT-NAME-MISMATCH", "CERT-EXPIRING-SOON"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Ask your hosting or certificate provider to fix this. Browsers show a warning until it is fixed.",
+  "Expired or expiring soon: renew the certificate and automate renewal.",
+  "Untrusted: install a certificate from a public certificate authority, with its full intermediate chain.",
+  "Name mismatch: get a certificate that lists this exact host name.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The certificate checks should pass."]
+pitfalls = []
+sources = []
+
+# ================================================================== SSH
+[[remediation]]
+id = "openssh.pq_kex"
+title = "Upgrade OpenSSH and keep its post-quantum defaults"
+platforms = ["openssh"]
+applies_to = ["SSH-KEX-CLASSICAL", "CFG-SSH-KEX-NO-PQ"]
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Upgrade OpenSSH to 10.0 or later. It uses `mlkem768x25519-sha256` for key exchange by default.",
+  "OpenSSH 9.0 and later already default to `sntrup761x25519-sha512`, an older post-quantum hybrid.",
+  "On 9.0 or later, check whether a `KexAlgorithms` line in sshd_config disables them. Delete it if so.",
+  "If you must keep a list, use the line below. Check it with `sshd -t` before reloading.",
+]
+config = "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org"
+config_lang = "sshd_config"
+config_verification = "S"
+verify = ["ssh -Q kex", "Scan again with Post-Quantum Checkup with SSH turned on."]
+pitfalls = ["OpenSSH 10.1 and later clients warn: connection is not using a post-quantum key exchange algorithm."]
+sources = [
+  { title = "OpenSSH: post-quantum cryptography", url = "https://www.openssh.org/pq.html" },
+  { title = "OpenSSH release notes", url = "https://www.openssh.org/releasenotes.html" },
+]
+
+[[remediation]]
+id = "openssh.remove_weak"
+title = "Remove weak SSH algorithms"
+platforms = ["openssh", "*"]
+applies_to = ["SSH-KEX-WEAK", "SSH-KEX-SHA1", "SSH-HOSTKEY-DSS", "SSH-HOSTKEY-SHA1", "CFG-SSH-DSS", "CFG-SSH-RSA-SHA1", "CFG-SSH-WEAK-KEX"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Remove SHA-1 key exchange methods such as `diffie-hellman-group1-sha1` and `diffie-hellman-group14-sha1`.",
+  "Remove the `ssh-dss` host key. Stop offering the `ssh-rsa` signature method, which uses SHA-1.",
+  "If the server runs OpenSSH, version 10.0 removed DSA and dropped old diffie-hellman methods from the defaults.",
+  "If you cannot change the server yourself, ask your provider.",
+]
+verify = ["Scan again with Post-Quantum Checkup with SSH turned on."]
+pitfalls = ["Check first that no old client you rely on needs these algorithms."]
+sources = [{ title = "OpenSSH release notes", url = "https://www.openssh.org/releasenotes.html" }]
+
+[[remediation]]
+id = "macos.ssh_client_pq_first"
+title = "Make the macOS ssh client prefer post-quantum key exchange"
+platforms = ["*"]
+applies_to = ["SSH-MACOS-CLIENT-CLASSICAL", "CFG-SSH-KEX-CLASSICAL-FIRST"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "This affects people who connect to this server with the ssh client built into macOS.",
+  "That client prefers classical `ecdh-sha2-nistp256` when a server offers both. The setting comes from `/etc/ssh/crypto.conf`.",
+  "On each Mac, add the lines below to the top of `~/.ssh/config`.",
+  "Server-side alternative: remove `ecdh-sha2-nistp256` from the server's KexAlgorithms. Check older clients first.",
+]
+config = """Host *
+    KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512"""
+config_lang = "ssh_config"
+config_verification = "V"
+verify = ["ssh -G {host} | grep kexalgorithms"]
+pitfalls = [
+  "The check above must list `mlkem768x25519-sha256` first.",
+  "Observed on macOS 26.6.2 with OpenSSH_10.3p1: `/etc/ssh/crypto.conf` sets `KexAlgorithms ^ecdh-sha2-nistp256`.",
+]
+sources = [
+  { title = "Direct observation: macOS 26.6.2, OpenSSH_10.3p1, 6 Dec 2026", url = "" },
+  { title = "OpenSSH: post-quantum cryptography", url = "https://www.openssh.org/pq.html" },
+]
+
+[[remediation]]
+id = "dropbear.upgrade"
+title = "Upgrade Dropbear"
+platforms = ["dropbear"]
+applies_to = ["SSH-KEX-CLASSICAL"]
+effort = "upgrade"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Upgrade Dropbear to 2025.87 or later. That release includes sntrup761 and ML-KEM key exchange.",
+  "If Dropbear came with a device, ask the vendor for a firmware update.",
+]
+verify = ["Scan again with Post-Quantum Checkup with SSH turned on."]
+pitfalls = []
+sources = [{ title = "Debian tracker: dropbear 2025.87", url = "https://tracker.debian.org/news/1624527/accepted-dropbear-202587-1-source-into-unstable" }]
+
+# ================================================================== code
+[[remediation]]
+id = "code.python.pyca_pq"
+title = "Python: use ML-KEM and ML-DSA from pyca/cryptography"
+platforms = ["*"]
+applies_to = ["DEP-PYCA-PRE-PQ"]
+effort = "upgrade"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Upgrade `cryptography` to 48 or later. Version 48 adds ML-KEM and ML-DSA for users of the standard wheels.",
+  "Version 47 had them only in AWS-LC or BoringSSL builds. Version 49 adds ML-DSA certificates.",
+  "Use the `mlkem` module for key exchange, for example `mlkem.MLKEM768PrivateKey.generate()`.",
+  "Use the `mldsa` module for signatures.",
+]
+verify = ["python -c \"import cryptography; print(cryptography.__version__)\""]
+pitfalls = []
+sources = [{ title = "pyca/cryptography changelog", url = "https://cryptography.io/en/latest/changelog/" }]
+
+[[remediation]]
+id = "code.python.ssl_groups"
+title = "Python: stop pinning classical TLS groups"
+platforms = ["*"]
+applies_to = []
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Before Python 3.15, `SSLContext.set_ecdh_curve()` takes a single curve and applies to servers only.",
+  "Remove calls that pin a classical curve, so the default groups of the linked OpenSSL apply.",
+  "On Python 3.15 or later, use `SSLContext.set_groups()` for an explicit list, as below.",
+  "On Python 3.15, `SSLSocket.group()` shows the negotiated group after the handshake.",
+]
+config = "ctx.set_groups(\"X25519MLKEM768:X25519:secp256r1\")"
+config_lang = "python"
+config_verification = "S"
+verify = []
+pitfalls = []
+sources = [{ title = "Python 3.15 ssl module", url = "https://docs.python.org/3.15/library/ssl.html" }]
+
+[[remediation]]
+id = "code.go.curve_preferences"
+title = "Go: leave CurvePreferences unset"
+platforms = ["*"]
+applies_to = ["TOOLCHAIN-GO-PRE-124"]
+effort = "config"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "Go 1.24 and later turn on X25519MLKEM768 by default when `tls.Config.CurvePreferences` is nil.",
+  "Setting `CurvePreferences` to any list replaces the defaults. Remove it, or include `tls.X25519MLKEM768`.",
+  "Go 1.26 also turns on SecP256r1MLKEM768 and SecP384r1MLKEM1024 by default.",
+  "Remove `GODEBUG=tlsmlkem=0` from your environment, Dockerfiles and manifests.",
+]
+config = "&tls.Config{CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256}}"
+config_lang = "go"
+config_verification = "S"
+verify = ["go version"]
+pitfalls = ["`GODEBUG=tlsmlkem=0` turns hybrid key exchange off. Go added it for servers that mishandle large records."]
+sources = [
+  { title = "Go 1.24 release notes", url = "https://go.dev/doc/go1.24" },
+  { title = "Go 1.26 release notes", url = "https://go.dev/doc/go1.26" },
+]
+
+[[remediation]]
+id = "code.java.named_groups"
+title = "Java: use a JDK with hybrid key exchange"
+platforms = ["*"]
+applies_to = []
+effort = "upgrade"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "JDK 27 and JDK 25.0.5 turn on X25519MLKEM768 by default and prefer it. Upgrade to one of them.",
+  "A `jdk.tls.namedGroups` setting without the hybrid names turns it off. Remove it or add the names.",
+  "In code, `SSLParameters.setNamedGroups(...)` sets the groups for one connection.",
+]
+config = "-Djdk.tls.namedGroups=\"X25519MLKEM768,x25519,secp256r1,secp384r1\""
+config_lang = "shell"
+config_verification = "S"
+verify = ["java -version"]
+pitfalls = ["Support in JDK 17 and JDK 21 is not known."]
+sources = [
+  { title = "inside.java: post-quantum hybrid key exchange for TLS 1.3", url = "https://inside.java/2026/02/17/tls-post-quantum-hybrid-key-exchange/" },
+  { title = "Oracle JDK 25.0.5 release notes", url = "https://www.oracle.com/java/technologies/javase/25-0-5-relnotes.html" },
+]
+
+[[remediation]]
+id = "code.node.tls_groups"
+title = "Node.js: use a release that bundles OpenSSL 3.5"
+platforms = ["*"]
+applies_to = []
+effort = "upgrade"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Node.js 24.5.0 and later, and 22.20.0 and later, bundle OpenSSL 3.5. Upgrade to one of them.",
+  "The `ecdhCurve` option sets the TLS 1.3 groups. Remove it, or include X25519MLKEM768.",
+  "Node built with `--shared-openssl` uses the system OpenSSL. On Ubuntu 24.04 or Debian 12, that is 3.0.",
+]
+config = "tls.createSecureContext({ ecdhCurve: 'X25519MLKEM768:X25519:secp256r1' })"
+config_lang = "javascript"
+config_verification = "S"
+verify = ["node -p process.versions.openssl"]
+pitfalls = []
+sources = [
+  { title = "Node.js tls docs", url = "https://nodejs.org/api/tls.html" },
+  { title = "Node.js v22.20.0 release", url = "https://nodejs.org/en/blog/release/v22.20.0" },
+]
+
+[[remediation]]
+id = "code.dotnet.pq"
+title = ".NET: plan for ML-KEM and ML-DSA"
+platforms = ["*"]
+applies_to = []
+effort = "upgrade"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  ".NET 10 adds `MLKem` and `MLDsa` in System.Security.Cryptography. Check `IsSupported` before use.",
+  "They work on Linux with OpenSSL 3.5 or later, and on Windows with post-quantum CNG. Not on macOS.",
+  ".NET TLS uses the operating system. On Windows, post-quantum TLS is off until you turn it on.",
+]
+verify = []
+pitfalls = []
+sources = [
+  { title = "Microsoft Learn: .NET 10 libraries", url = "https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries" },
+  { title = ".NET blog: post-quantum cryptography in .NET", url = "https://devblogs.microsoft.com/dotnet/post-quantum-cryptography-in-dotnet/" },
+]
+
+[[remediation]]
+id = "code.rust.rustls_pq"
+title = "Rust: use rustls with the aws-lc-rs provider"
+platforms = ["*"]
+applies_to = []
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "rustls offers X25519MLKEM768 when it uses the aws-lc-rs crypto provider.",
+  "Turn on the `prefer-post-quantum` crate feature to make it the first choice.",
+  "Do not pass a custom key-exchange group list that leaves out the hybrid group.",
+]
+verify = []
+pitfalls = []
+sources = [
+  { title = "rustls manual: defaults", url = "https://docs.rs/crate/rustls/latest/source/src/manual/defaults.rs" },
+  { title = "AWS Security Blog: ML-KEM TLS in KMS, ACM and Secrets Manager", url = "https://aws.amazon.com/blogs/security/ml-kem-post-quantum-tls-now-supported-in-aws-kms-acm-and-secrets-manager" },
+]
+
+[[remediation]]
+id = "code.swift.cryptokit_pq"
+title = "Swift: use CryptoKit's post-quantum APIs"
+platforms = ["*"]
+applies_to = []
+effort = "replace"
+verification = "V"
+reviewed = 2026-12-06
+steps = [
+  "On iOS 26 and macOS 26, CryptoKit offers `MLKEM768`, `MLKEM1024`, `MLDSA65` and `MLDSA87`.",
+  "For encryption, Apple recommends HPKE with the X-Wing suite: `XWingMLKEM768X25519_SHA256_AES_GCM_256`.",
+  "Apple leaves hybrid post-quantum signatures to apps.",
+]
+verify = []
+pitfalls = []
+sources = [{ title = "Apple: quantum-secure workflows in CryptoKit", url = "https://developer.apple.com/documentation/cryptokit/enhancing-your-app-s-privacy-and-security-with-quantum-secure-workflows" }]
+
+[[remediation]]
+id = "code.jwt.alg_agility"
+title = "JWT: make the signing algorithm configurable"
+platforms = ["*"]
+applies_to = []
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Keep RS256 or ES256 for now. Token signatures are short-lived, so the risk is lower than for encryption.",
+  "Make the algorithm configurable. Use `kid` and `alg` allow-lists, and rotate keys through JWKS.",
+  "ML-DSA is registered for JOSE in RFC 9964 (May 2026). Pilot ML-DSA-65 once your JWT library supports it.",
+  "Never accept tokens with `alg: none`.",
+]
+verify = []
+pitfalls = []
+sources = [{ title = "RFC 9964: ML-DSA for JOSE and COSE", url = "https://ftp.nic.ad.jp/internet/ftp.rfc-editor.org/in-notes/authors/rfc9964.pdf" }]
+
+[[remediation]]
+id = "code.kex_to_mlkem"
+title = "Move key exchange and encryption to ML-KEM"
+platforms = ["*"]
+applies_to = []
+effort = "replace"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "RSA encryption and classical key agreement protect data that can be recorded now and decrypted later.",
+  "For stored data, re-wrap data keys with a symmetric KMS key, or with ML-KEM in a hybrid scheme.",
+  "ML-KEM is in OpenSSL 3.5, Go 1.24 (`crypto/mlkem`), pyca/cryptography 48 and .NET 10.",
+  "For TLS, prefer library defaults that already include X25519MLKEM768.",
+]
+verify = []
+pitfalls = []
+sources = [
+  { title = "Go 1.24 release notes", url = "https://go.dev/doc/go1.24" },
+  { title = "pyca/cryptography changelog", url = "https://cryptography.io/en/latest/changelog/" },
+  { title = "OpenSSL 3.5 release notes", url = "https://openssl-library.org/news/openssl-3.5-notes" },
+]
+
+[[remediation]]
+id = "code.replace_weak_primitive"
+title = "Replace weak hashes and ciphers"
+platforms = ["*"]
+applies_to = []
+effort = "replace"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Replace MD5 and SHA-1 with SHA-256 or stronger wherever they protect security.",
+  "Replace DES, 3DES, RC4, RC2 and Blowfish with AES in an authenticated mode such as GCM.",
+  "Do not use ECB mode.",
+  "Checksums and cache keys that protect nothing can keep MD5. Label them clearly.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The finding should be gone."]
+pitfalls = []
+sources = [{ title = "NIST IR 8547 (symmetric algorithms)", url = "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" }]
+
+[[remediation]]
+id = "code.rsa_min_size"
+title = "Use RSA keys of at least 2048 bits"
+platforms = ["*"]
+applies_to = ["KEY-WEAK", "CFG-TF-TLS-KEY-RSA-SMALL"]
+effort = "replace"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "RSA keys under 2048 bits are weak today, before any quantum computer.",
+  "Generate new keys of at least 2048 bits and replace the old ones.",
+  "Then plan the move to ML-KEM or ML-DSA. NIST deprecates RSA after 2030 at any size.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The weak-key finding should be gone."]
+pitfalls = []
+sources = [{ title = "NIST IR 8547 (final)", url = "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" }]
+
+[[remediation]]
+id = "code.private_key_committed"
+title = "Remove the committed private key"
+platforms = ["*"]
+applies_to = ["KEY-PRIVATE-COMMITTED"]
+effort = "replace"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "Treat this key as exposed. Anyone with read access to the repository can copy it.",
+  "Replace the key, and revoke any certificate issued for it.",
+  "Delete the file and remove it from your version-control history.",
+  "Keep keys in a secrets manager or your deployment platform, not in the repository.",
+]
+verify = ["Scan again with Post-Quantum Checkup. The private-key finding should be gone."]
+pitfalls = []
+sources = []
+
+[[remediation]]
+id = "config.openssl_cnf_groups"
+title = "OpenSSL config: stop pinning classical groups"
+platforms = ["*"]
+applies_to = ["CFG-OPENSSL-GROUPS-NO-PQ"]
+effort = "config"
+verification = "S"
+reviewed = 2026-12-06
+steps = [
+  "A `Groups` line in openssl.cnf replaces OpenSSL's default group list for programs that read that file.",
+  "On OpenSSL 3.5 or newer, delete the line so the default applies. The default includes X25519MLKEM768.",
+  "If you must keep a list, put X25519MLKEM768 first, as below.",
+]
+config = "Groups = X25519MLKEM768:X25519:secp256r1:secp384r1"
+config_lang = "ini"
+config_verification = "S"
+verify = ["openssl list -tls1_3 -tls-groups"]
+pitfalls = ["The `?` prefix, which skips unknown groups, needs OpenSSL 3.3 or newer."]
+sources = [{ title = "OpenSSL 3.5 SSL_CTX_set1_groups manual", url = "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod" }]

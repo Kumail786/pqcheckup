@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Privacy notice (draft) · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<p class="draft-banner" role="note"><strong>Draft — legal review pending.</strong> This notice has not been reviewed by a lawyer yet and may change before public launch.</p>
+<article class="card prose">
+  <h1>Privacy notice</h1>
+  <p>We collect as little as we can, keep it for as short a time as we can, and never sell it.</p>
+
+  <h2>What we store and for how long</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Kept for</th></tr></thead>
+    <tbody>
+      <tr><td>The domain you check and the technical result</td><td>To show and share your result</td><td>{{ site.result_retention_days }} days</td></tr>
+      <tr><td>Your uploaded zip</td><td>To read it once</td><td>Deleted when the check ends</td></tr>
+      <tr><td>Code findings (file names and line numbers, no code snippets)</td><td>To show your result</td><td>{{ site.code_retention_hours }} hours</td></tr>
+      <tr><td>Your IP address, only as a keyed hash</td><td>Rate limiting and abuse prevention</td><td>24 hours</td></tr>
+      <tr><td>What you enter in the audit form</td><td>To reply about an audit</td><td>Until you ask us to delete it</td></tr>
+      <tr><td>Anonymous counts (scans, views, downloads)</td><td>To improve the service</td><td>No personal data</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Cookies and tracking</h2>
+  <p>We set one cookie, <code>pqck_csrf</code>, which protects our forms against cross-site attacks. We use no analytics, advertising or tracking cookies, no third-party scripts and no third-party fonts.</p>
+
+  <h2>Raw IP addresses</h2>
+  <p>We do not store raw IP addresses or write them to our logs. Our logs record the page, the response code and the time taken.</p>
+
+  <h2>Who else sees your data</h2>
+  <p>Our hosting provider runs the servers that store it. We do not share it with anyone else unless the law requires us to.</p>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>Ask us to delete a result or your audit request at any time.</li>
+    <li>Domain owners can block all checks of their domain on the <a href="/opt-out">opt-out page</a>.</li>
+    <li>For code you cannot upload, use the open-source command-line tool or GitHub Action instead.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>{% if site.contact_email %}<a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}See our <a href="/.well-known/security.txt">security.txt</a>{% endif %}.</p>
+</article>
+{% endblock %}

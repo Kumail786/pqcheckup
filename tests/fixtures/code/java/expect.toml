@@ -1,0 +1,167 @@
+# Expected findings for tests/fixtures/code/java (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.java"
+line = 7
+rule = "JV-KPG-RSA"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 9
+rule = "JV-KPG"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 10
+rule = "JV-CIPHER-RSA"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 11
+rule = "JV-CIPHER-ECB"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 12
+rule = "JV-CIPHER-WEAK"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 13
+rule = "JV-SIGNATURE"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 14
+rule = "JV-SIGNATURE"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 15
+rule = "JV-KEYAGREEMENT"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 16
+rule = "JV-MESSAGEDIGEST-WEAK"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 17
+rule = "JV-MAC-WEAK"
+severity = "low"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 18
+rule = "JV-TLS-LEGACY"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.java"
+line = 20
+rule = "JV-TLS-NAMEDGROUPS"
+severity = "high"
+
+[[expect]]
+file = "tp_jwt.kt"
+line = 4
+rule = "JV-JWT-RS256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.kt"
+line = 5
+rule = "JV-JWT-ES256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.kt"
+line = 6
+rule = "JV-JWT-RS256"
+severity = "medium"
+
+[[expect]]
+file = "tp_jwt.kt"
+line = 7
+rule = "JV-JWT-NONE"
+severity = "critical"
+
+[[expect]]
+file = "tp_pq.java"
+line = 6
+rule = "JV-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.java"
+line = 7
+rule = "JV-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.java"
+line = 8
+rule = "JV-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.java"
+line = 9
+rule = "JV-PQ-PRESTANDARD"
+severity = "low"
+
+[[expect]]
+file = "tp_pq.java"
+line = 10
+rule = "JV-BC-LIGHTWEIGHT"
+severity = "medium"
+
+[[negative]]
+file = "tn_safe.java"
+case = "commented-out DES/ECB cipher"
+
+[[negative]]
+file = "tn_safe.java"
+case = "block comment with RSA-512 keygen"
+
+[[negative]]
+file = "tn_safe.java"
+case = "AES/GCM/NoPadding is not ECB"
+
+[[negative]]
+file = "tn_safe.java"
+case = "SHA-256, TLSv1.3, HmacSHA256"
+
+[[negative]]
+file = "tn_safe.java"
+case = "DES and RC4 in a description string"
+
+[[negative]]
+file = "tn_safe.java"
+case = "string containing /* is not a comment"
+
+[[negative]]
+file = "tn_docs.java"
+case = "Javadoc with SHA1withRSA and MD5"
+
+[[negative]]
+file = "tn_docs.java"
+case = "RSA/ECB/OAEP in a string"
+
+[[absent]]
+file = "tp_crypto.java"
+line = 10
+rule = "JV-CIPHER-ECB"

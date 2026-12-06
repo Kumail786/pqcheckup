@@ -1,0 +1,12 @@
+{
+  "name": "demo",
+  "version": "1.0.0",
+  "dependencies": {
+    "jsonwebtoken": "^9.0.2",
+    "crypto-js": "4.2.0",
+    "express": "^4.19.0"
+  },
+  "devDependencies": {
+    "@noble/post-quantum": "^0.2.0"
+  }
+}

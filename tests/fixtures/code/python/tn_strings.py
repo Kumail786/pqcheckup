@@ -1,0 +1,5 @@
+DESCRIPTION = "DES and RC4 descriptions are not ciphers"
+URL = "https://example.com//rsa.generate_private_key"
+DOC_LINK = "https://docs.python.org/3/library/hashlib.html#hashlib.md5"
+HELP = "set the algorithm to RS256 in the admin UI"
+TRANSFORM = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"

@@ -1,0 +1,92 @@
+# Expected findings for tests/fixtures/code/swift (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 4
+rule = "SW-CRYPTOKIT-SIGN"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 5
+rule = "SW-CRYPTOKIT-KEX"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 6
+rule = "SW-HPKE-CLASSICAL"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 7
+rule = "SW-SECKEY"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 9
+rule = "SW-SECKEY-ALGO"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 10
+rule = "SW-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 11
+rule = "SW-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 12
+rule = "SW-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 13
+rule = "SW-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_crypto.swift"
+line = 14
+rule = "SW-PQ"
+severity = "info"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "line comment P256 signing key"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "nested block comment with Insecure.MD5"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "SHA256 hashing"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "AES.GCM sealing"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "TLS 1.2 minimum"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "Curve25519 in a description string"
+
+[[negative]]
+file = "tn_safe.swift"
+case = "URL string with //"

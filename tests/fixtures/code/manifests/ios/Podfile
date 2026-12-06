@@ -1,0 +1,5 @@
+platform :ios, '15.0'
+target 'App' do
+  pod 'SwiftyRSA', '~> 1.7'
+  pod 'Alamofire'
+end

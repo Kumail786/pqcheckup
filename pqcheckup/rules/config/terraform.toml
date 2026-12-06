@@ -1,0 +1,101 @@
+# Terraform (AWS provider) rules: load balancer listeners, API Gateway domains, CloudFront and
+# tls_private_key. Written from the terraform-provider-aws and hashicorp/tls documentation.
+schema_version = 1
+
+[[rule]]
+id = "CFG-TF-ALB-DEFAULT-POLICY"
+kind = "config"
+config_types = ["terraform"]
+title = "Load balancer TLS listener uses the 2016 default security policy"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+directive = "ssl_policy"
+block = "aws_lb_listener"
+block_match = { protocol = '(?i)^(?:HTTPS|TLS)$' }
+check = "missing_in_block"
+message = "This HTTPS/TLS listener has no ssl_policy, so AWS uses ELBSecurityPolicy-2016-08: TLS 1.0 and no post-quantum key exchange. Set ssl_policy = \"ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09\"."
+remediation = ["aws.elb_pq_policy", "tls.disable_legacy_versions"]
+references = ["https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_listener"]
+
+[[rule]]
+id = "CFG-TF-ALB-NO-PQ"
+kind = "config"
+config_types = ["terraform"]
+title = "Load balancer listener security policy without post-quantum key exchange"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+directive = "ssl_policy"
+block = "aws_lb_listener"
+check = "value_matches"
+pattern = ['-PQ-']
+negate = true
+message = "This ssl_policy has no post-quantum key exchange. Use ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09 (or a FIPS-PQ variant)."
+remediation = ["aws.elb_pq_policy"]
+
+[[rule]]
+id = "CFG-TF-APIGW-NO-PQ"
+kind = "config"
+config_types = ["terraform"]
+title = "API Gateway domain security policy without post-quantum key exchange"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+directive = "security_policy"
+block = "aws_api_gateway_domain_name"
+check = "value_matches"
+pattern = ['(?i)(?:^|[_-])PQ(?:[_-]|$)']
+negate = true
+message = "This API Gateway security policy has no post-quantum key exchange. Use SecurityPolicy_TLS13_1_2_PQ_2025_09 (or another policy with PQ in its name)."
+remediation = ["aws.apigw_pq_policy"]
+
+[[rule]]
+id = "CFG-TF-APIGW-DEFAULT-POLICY"
+kind = "config"
+config_types = ["terraform"]
+title = "API Gateway domain uses the default security policy"
+category = "QV-KEX"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDH"
+directive = "security_policy"
+block = "aws_api_gateway_domain_name"
+check = "missing_in_block"
+message = "This API Gateway domain has no security_policy, so it uses TLS_1_2 without post-quantum key exchange. Set security_policy to a policy with PQ in its name."
+remediation = ["aws.apigw_pq_policy"]
+
+[[rule]]
+id = "CFG-TF-CLOUDFRONT-OLD-TLS"
+kind = "config"
+config_types = ["terraform"]
+title = "CloudFront allows legacy TLS versions"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "TLS1.0"
+directive = "minimum_protocol_version"
+block = "aws_cloudfront_distribution"
+check = "value_matches"
+pattern = ['(?i)^(?:SSLv3|TLSv1|TLSv1_2016|TLSv1\.1_2016)$']
+message = "This distribution accepts TLS 1.0/1.1 or SSL. Use TLSv1.2_2021 or newer."
+remediation = ["tls.disable_legacy_versions", "aws.cloudfront_pq"]
+
+[[rule]]
+id = "CFG-TF-TLS-KEY-RSA-SMALL"
+kind = "config"
+config_types = ["terraform"]
+title = "tls_private_key creates an RSA key smaller than 2048 bits"
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "RSA"
+directive = "rsa_bits"
+block = "tls_private_key"
+check = "int_lt"
+threshold = 2048
+message = "This RSA key is too small to be safe today. Use rsa_bits = 3072 or more, then plan the move to ML-KEM/ML-DSA."
+remediation = ["code.rsa_min_size"]

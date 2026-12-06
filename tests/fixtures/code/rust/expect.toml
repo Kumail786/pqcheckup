@@ -1,0 +1,104 @@
+# Expected findings for tests/fixtures/code/rust (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 8
+rule = "RS-RSA-KEYGEN"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 9
+rule = "RS-RSA-KEYGEN"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 10
+rule = "RS-RSA-USE"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 11
+rule = "RS-ECDSA"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 12
+rule = "RS-ECDH-X25519"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 13
+rule = "RS-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 14
+rule = "RS-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 15
+rule = "RS-RUSTLS-KX"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.rs"
+line = 16
+rule = "RS-ED25519"
+severity = "medium"
+
+[[expect]]
+file = "tp_pq.rs"
+line = 1
+rule = "RS-PQ"
+severity = "info"
+
+[[expect]]
+file = "tp_pq.rs"
+line = 2
+rule = "RS-PQ-PRESTANDARD"
+severity = "low"
+
+[[expect]]
+file = "tp_pq.rs"
+line = 5
+rule = "RS-PQ"
+severity = "info"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "line comment RSA-1024"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "nested block comment with Md5 and TdesEde3"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "Sha256 hashing"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "lifetime 'a is not a char literal"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "char literal with a double quote"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "URL string with //"
+
+[[negative]]
+file = "tn_safe.rs"
+case = "raw string with quotes"

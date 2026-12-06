@@ -1,0 +1,104 @@
+# Expected findings for tests/fixtures/code/php (scanned as its own root, PROD context).
+# [[expect]]   must be found: file, line, rule, severity
+# [[negative]] tn_* file that must have no finding at confidence >= medium (one entry per case)
+# [[absent]]   a rule that must NOT fire on that line
+
+[[expect]]
+file = "tp_crypto.php"
+line = 4
+rule = "PHP-OPENSSL-PKEY-NEW"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 5
+rule = "PHP-OPENSSL-PKEY-NEW"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 6
+rule = "PHP-OPENSSL-ENCRYPT"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 7
+rule = "PHP-OPENSSL-SIGN"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 8
+rule = "PHP-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 9
+rule = "PHP-WEAK-HASH"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 10
+rule = "PHP-WEAK-CIPHER"
+severity = "critical"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 11
+rule = "PHP-JWT"
+severity = "medium"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 12
+rule = "PHP-SODIUM"
+severity = "high"
+
+[[expect]]
+file = "tp_crypto.php"
+line = 13
+rule = "PHP-TLS-LEGACY"
+severity = "critical"
+
+[[expect]]
+file = "tp_phpseclib.php"
+line = 5
+rule = "PHP-PHPSECLIB"
+severity = "critical"
+
+[[expect]]
+file = "tp_phpseclib.php"
+line = 6
+rule = "PHP-PHPSECLIB"
+severity = "medium"
+
+[[negative]]
+file = "tn_safe.php"
+case = "// comment md5"
+
+[[negative]]
+file = "tn_safe.php"
+case = "# comment openssl_pkey_new 512"
+
+[[negative]]
+file = "tn_safe.php"
+case = "block comment sha1"
+
+[[negative]]
+file = "tn_safe.php"
+case = "sha256, password_hash, aes-256-gcm"
+
+[[negative]]
+file = "tn_safe.php"
+case = "$obj->md5() method is not the md5 function"
+
+[[negative]]
+file = "tn_safe.php"
+case = "md5 in a description string"
+
+[[negative]]
+file = "tn_safe.php"
+case = "#[Attribute] is not a comment"

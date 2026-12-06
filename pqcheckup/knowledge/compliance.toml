@@ -1,0 +1,320 @@
+# Regulatory deadlines (IMPLEMENTATION_PLAN.md §7.1). Owner: workstream C.
+#
+# Sources: market_and_gtm.md §1 and detection_technical_spec.md Q7 (research date 2026-12-06).
+# verification = "secondary" means the primary text was not read; the report adds "(reported)".
+# categories: inventory | kex | sig | tls_version (which findings make the deadline relevant).
+# framework: one of constants.FRAMEWORKS (the "your situation" filter).
+# date: the hard date used for "days left"; date_text: optional human wording ("after 2030").
+
+reviewed = 2026-12-06
+
+# ------------------------------------------------------------------ Saudi Arabia (SAMA)
+[[deadline]]
+id = "sama-inventory"
+framework = "sama"
+jurisdiction = "Saudi Arabia"
+date = 2026-12-31
+date_text = ""
+title = "SAMA: cryptographic inventory procedures"
+requirement = "Identify and classify all crypto assets. Map them to data and systems, rank them by migration priority, and record third-party dependencies."
+applies_to = "SAMA-licensed banks, finance, payment services, credit information and financing-support companies"
+categories = ["inventory"]
+verification = "secondary"
+sources = [{ title = "PostQuantum.com on SAMA Circular 482021280", url = "https://postquantum.com/security-pqc/sama-quantum-circular-inventory/" }]
+
+[[deadline]]
+id = "sama-risk-assessment"
+framework = "sama"
+jurisdiction = "Saudi Arabia"
+date = 2027-03-31
+date_text = ""
+title = "SAMA: quantum risk assessment and action plans"
+requirement = "Complete an enterprise-level quantum risk assessment with action plans. Prepare remediation plans for priority assets."
+applies_to = "SAMA-licensed banks, finance, payment services, credit information and financing-support companies"
+categories = ["inventory", "kex", "sig"]
+verification = "secondary"
+sources = [{ title = "PostQuantum.com on SAMA Circular 482021280", url = "https://postquantum.com/security-pqc/sama-quantum-circular-inventory/" }]
+
+# ------------------------------------------------------------------ PCI DSS
+[[deadline]]
+id = "pci-12-3-3"
+framework = "pci"
+jurisdiction = "Global (PCI DSS)"
+date = 2025-03-31
+date_text = ""
+title = "PCI DSS 12.3.3: cipher-suite and protocol inventory"
+requirement = "Keep an up-to-date inventory of cipher suites and protocols in use, with purpose and location. Review it at least every 12 months. It does not mention quantum."
+applies_to = "Every business in PCI DSS scope, including merchants and payment processors"
+categories = ["inventory", "tls_version"]
+verification = "secondary"
+sources = [
+  { title = "PostQuantum.com quoting PCI DSS v4.0 12.3.3", url = "https://postquantum.com/security-pqc/pci-dss-v4-quantum-cryptographic-requirements/" },
+  { title = "PCI SSC blog: PCI DSS v4.0.1", url = "https://blog.pcisecuritystandards.org/just-published-pci-dss-v4-0-1" },
+]
+
+# ------------------------------------------------------------------ EU
+[[deadline]]
+id = "dora-art6"
+framework = "dora"
+jurisdiction = "European Union"
+date = 2025-01-17
+date_text = ""
+title = "DORA RTS Art. 6: encryption and cryptographic controls"
+requirement = "Keep a documented encryption policy. It must include provisions for updating cryptographic technology as cryptanalysis develops."
+applies_to = "EU financial entities under DORA"
+categories = ["inventory", "kex"]
+verification = "secondary"
+sources = [
+  { title = "SpringLex: DORA RTS Article 6", url = "https://www.springlex.eu/en/packages/dora/rts-rmf-regulation/article-6/" },
+  { title = "AFM: DORA ICT risk management", url = "https://afm.nl/en/sector/themas/europese-wet--en-regelgeving/dora/risicobeheer/verdere-uitwerking-van-ict-risicobeheer-in-de-rts" },
+]
+
+[[deadline]]
+id = "eu-start"
+framework = "eu"
+jurisdiction = "European Union"
+date = 2026-12-31
+date_text = "by end of 2026"
+title = "EU PQC roadmap: start the transition"
+requirement = "Member States start the transition: first steps, national plans and inventories."
+applies_to = "EU Member States; sets expectations for critical sectors"
+categories = ["inventory"]
+verification = "primary"
+sources = [{ title = "European Commission: Coordinated Implementation Roadmap for PQC", url = "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography" }]
+
+[[deadline]]
+id = "eu-high-risk"
+framework = "eu"
+jurisdiction = "European Union"
+date = 2030-12-31
+date_text = "by end of 2030"
+title = "EU PQC roadmap: high-risk use cases"
+requirement = "High-risk use cases and critical infrastructure move to post-quantum cryptography."
+applies_to = "EU Member States and critical infrastructure"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [{ title = "European Commission: Coordinated Implementation Roadmap for PQC", url = "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography" }]
+
+[[deadline]]
+id = "eu-full"
+framework = "eu"
+jurisdiction = "European Union"
+date = 2035-12-31
+date_text = "by 2035"
+title = "EU PQC roadmap: remaining systems"
+requirement = "Medium- and low-risk systems move to post-quantum cryptography, as far as feasible."
+applies_to = "EU Member States"
+categories = ["kex", "sig"]
+verification = "secondary"
+sources = [
+  { title = "ANSSI: Roadmap for the transition to PQC", url = "https://cyber.gouv.fr/en/publications/jointly-led-international-publications/roadmap-for-the-transition-to-pqc/" },
+  { title = "heise on the EU PQC roadmap", url = "https://heise.de/-10456642" },
+]
+
+# ------------------------------------------------------------------ US federal
+[[deadline]]
+id = "nist-8547-deprecate"
+framework = "us-fed"
+jurisdiction = "United States"
+date = 2030-12-31
+date_text = "after 2030"
+title = "NIST IR 8547: quantum-vulnerable algorithms deprecated"
+requirement = "RSA, ECDSA, EdDSA, DH and ECDH are deprecated after 2030 at any key size. Deprecated means use needs a risk assessment."
+applies_to = "US federal systems; widely used as the reference timeline"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [
+  { title = "NIST IR 8547 (final)", url = "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" },
+  { title = "NIST CSRC: IR 8547", url = "https://csrc.nist.gov/pubs/ir/8547/final" },
+]
+
+[[deadline]]
+id = "nist-8547-disallow"
+framework = "us-fed"
+jurisdiction = "United States"
+date = 2035-12-31
+date_text = "after 2035"
+title = "NIST IR 8547: quantum-vulnerable algorithms disallowed"
+requirement = "RSA, ECDSA, EdDSA, DH and ECDH are disallowed after 2035 at any key size."
+applies_to = "US federal systems; widely used as the reference timeline"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [
+  { title = "NIST IR 8547 (final)", url = "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" },
+  { title = "NIST CSRC: IR 8547", url = "https://csrc.nist.gov/pubs/ir/8547/final" },
+]
+
+[[deadline]]
+id = "us-eo14412-kex"
+framework = "us-fed"
+jurisdiction = "United States"
+date = 2030-12-31
+date_text = ""
+title = "US EO 14412 and OMB M-26-15: post-quantum key establishment"
+requirement = "Federal high-value assets and high-impact systems use post-quantum key establishment."
+applies_to = "US federal agencies (high-value assets and high-impact systems)"
+categories = ["kex"]
+verification = "primary"
+sources = [
+  { title = "Federal Register: EO 14412", url = "https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks" },
+  { title = "OMB M-26-15", url = "https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf" },
+]
+
+[[deadline]]
+id = "us-eo14412-sig"
+framework = "us-fed"
+jurisdiction = "United States"
+date = 2031-12-31
+date_text = ""
+title = "US EO 14412 and OMB M-26-15: post-quantum signatures"
+requirement = "Federal high-value assets and high-impact systems use post-quantum signatures."
+applies_to = "US federal agencies (high-value assets and high-impact systems)"
+categories = ["sig"]
+verification = "primary"
+sources = [
+  { title = "Federal Register: EO 14412", url = "https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks" },
+  { title = "OMB M-26-15", url = "https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf" },
+]
+
+[[deadline]]
+id = "us-tls13"
+framework = "us-fed"
+jurisdiction = "United States"
+date = 2030-01-02
+date_text = ""
+title = "US EO 14306: TLS 1.3 support"
+requirement = "Federal agencies support TLS 1.3 or a successor."
+applies_to = "US federal agencies"
+categories = ["tls_version"]
+verification = "primary"
+sources = [{ title = "Federal Register: EO 14306", url = "https://www.federalregister.gov/documents/2025/06/11/2025-10804/sustaining-select-efforts-to-strengthen-the-nations-cybersecurity-and-amending-executive-order-13694" }]
+
+# ------------------------------------------------------------------ US NSA (CNSA 2.0)
+[[deadline]]
+id = "nsa-2026-advisory"
+framework = "cnsa"
+jurisdiction = "United States"
+date = 2026-12-02
+date_text = "issued 2 Dec 2026; no new deadline"
+title = "NSA advisory: immediate actions toward post-quantum"
+requirement = "Urges National Security System owners and vendors to inventory cryptography. Servers should move to TLS 1.3 with post-quantum or hybrid key exchange."
+applies_to = "US National Security System owners, operators and vendors"
+categories = ["inventory", "kex", "tls_version"]
+verification = "secondary"
+sources = [
+  { title = "The Quantum Insider (2 Dec 2026)", url = "https://thequantuminsider.com/2026/12/02/nsa-faster-post-quantum-cryptography-migration/" },
+  { title = "eWeek on the NSA advisory", url = "https://www.eweek.com/news/nsa-post-quantum-cryptography-migration/" },
+]
+
+[[deadline]]
+id = "cnsa2-acquisition"
+framework = "cnsa"
+jurisdiction = "United States"
+date = 2027-01-01
+date_text = ""
+title = "NSA CNSA 2.0: new National Security System acquisitions"
+requirement = "New National Security System acquisitions must meet CNSA 2.0 (CNSSP 15)."
+applies_to = "US National Security Systems and their vendors"
+categories = ["kex", "sig"]
+verification = "secondary"
+sources = [
+  { title = "PostQuantum.com: CNSA 2.0 guide", url = "https://postquantum.com/cnsa-2-0/complete-guide/" },
+  { title = "Entrust: NSA CNSA 2.0 timetable", url = "https://www.entrust.com/blog/2022/10/nsa-announces-new-post-quantum-resistant-algorithm-suite-2-0-and-transition-timetable" },
+]
+
+[[deadline]]
+id = "cnsa2-web-exclusive"
+framework = "cnsa"
+jurisdiction = "United States"
+date = 2033-12-31
+date_text = "by 2033"
+title = "NSA CNSA 2.0: web browsers, servers and cloud services"
+requirement = "Web browsers, servers and cloud services in National Security Systems use CNSA 2.0 algorithms only."
+applies_to = "US National Security Systems and their vendors"
+categories = ["kex", "sig"]
+verification = "secondary"
+sources = [
+  { title = "PostQuantum.com: CNSA 2.0 guide", url = "https://postquantum.com/cnsa-2-0/complete-guide/" },
+  { title = "Entrust: NSA CNSA 2.0 timetable", url = "https://www.entrust.com/blog/2022/10/nsa-announces-new-post-quantum-resistant-algorithm-suite-2-0-and-transition-timetable" },
+]
+
+# ------------------------------------------------------------------ UK NCSC (indicative)
+[[deadline]]
+id = "uk-ncsc-2028"
+framework = "uk"
+jurisdiction = "United Kingdom"
+date = 2028-12-31
+date_text = "by 2028"
+title = "UK NCSC: discovery and initial plan"
+requirement = "Define migration goals, carry out full discovery and build an initial plan. These are indicative timelines, not legal mandates."
+applies_to = "UK organisations (NCSC guidance)"
+categories = ["inventory"]
+verification = "primary"
+sources = [{ title = "NCSC: Timelines for migration to PQC", url = "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines" }]
+
+[[deadline]]
+id = "uk-ncsc-2031"
+framework = "uk"
+jurisdiction = "United Kingdom"
+date = 2031-12-31
+date_text = "by 2031"
+title = "UK NCSC: early, highest-priority migration"
+requirement = "Complete early, highest-priority migration and refine the roadmap. These are indicative timelines, not legal mandates."
+applies_to = "UK organisations (NCSC guidance)"
+categories = ["kex"]
+verification = "primary"
+sources = [{ title = "NCSC: Timelines for migration to PQC", url = "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines" }]
+
+[[deadline]]
+id = "uk-ncsc-2035"
+framework = "uk"
+jurisdiction = "United Kingdom"
+date = 2035-12-31
+date_text = "by 2035"
+title = "UK NCSC: complete migration"
+requirement = "Complete migration of all systems, services and products. These are indicative timelines, not legal mandates."
+applies_to = "UK organisations (NCSC guidance)"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [{ title = "NCSC: Timelines for migration to PQC", url = "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines" }]
+
+# ------------------------------------------------------------------ Canada
+[[deadline]]
+id = "ca-2031"
+framework = "ca"
+jurisdiction = "Canada"
+date = 2031-12-31
+date_text = "by end of 2031"
+title = "Canada: high-priority systems"
+requirement = "Government of Canada high-priority systems move to post-quantum cryptography."
+applies_to = "Government of Canada non-classified systems"
+categories = ["kex"]
+verification = "primary"
+sources = [{ title = "CCCS ITSM.40.001: PQC migration roadmap", url = "https://www.cyber.gc.ca/en/guidance/roadmap-migration-post-quantum-cryptography-government-canada-itsm40001" }]
+
+[[deadline]]
+id = "ca-2035"
+framework = "ca"
+jurisdiction = "Canada"
+date = 2035-12-31
+date_text = "by end of 2035"
+title = "Canada: remaining systems"
+requirement = "Remaining Government of Canada systems move to post-quantum cryptography."
+applies_to = "Government of Canada non-classified systems"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [{ title = "CCCS ITSM.40.001: PQC migration roadmap", url = "https://www.cyber.gc.ca/en/guidance/roadmap-migration-post-quantum-cryptography-government-canada-itsm40001" }]
+
+# ------------------------------------------------------------------ Australia
+[[deadline]]
+id = "au-2030"
+framework = "au"
+jurisdiction = "Australia"
+date = 2030-12-31
+date_text = "by end of 2030"
+title = "Australia ASD: stop traditional public-key cryptography"
+requirement = "Stop using RSA, DH, ECDH and ECDSA."
+applies_to = "Australian organisations following the ASD Information Security Manual"
+categories = ["kex", "sig"]
+verification = "primary"
+sources = [{ title = "ASD: Planning for post-quantum cryptography", url = "https://www.cyber.gov.au/business-government/secure-design/planning-for-post-quantum-cryptography" }]

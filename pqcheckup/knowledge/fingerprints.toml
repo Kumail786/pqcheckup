@@ -1,0 +1,458 @@
+# Platform fingerprints (IMPLEMENTATION_PLAN §5.6). Owner: workstream A.
+#
+# One [[rule]] per (signal -> platform). Fields:
+#   id          unique rule id
+#   platform    one of constants.PLATFORM_KEYS
+#   layer       one of constants.PLATFORM_LAYERS (cdn|load_balancer|web_server|tls_library|os|ssh_server|hosting)
+#   source      header | cert_issuer_org | ssh_banner
+#   field       header name (lower-case); only for source = "header"
+#   pattern     Python regex, searched case-insensitively; an empty pattern means "header present".
+#               An optional named group (?P<version>...) captures the version.
+#   confidence  high | medium | low
+#   observed    optional: "<date> <host>" when the signal was seen live, else "convention"
+#
+# Keep patterns simple and bounded: they run on values of at most 256 characters.
+
+schema_version = 1
+
+[names]
+cloudflare = "Cloudflare"
+fastly = "Fastly"
+akamai = "Akamai"
+cloudfront = "Amazon CloudFront"
+aws_elb = "AWS Elastic Load Balancing"
+aws_apigw = "Amazon API Gateway"
+azure_front_door = "Azure Front Door"
+gcp_lb = "Google Cloud Load Balancing"
+google_frontend = "Google Front End"
+vercel = "Vercel"
+sucuri = "Sucuri"
+github = "GitHub"
+litespeed = "LiteSpeed"
+nginx = "nginx"
+apache = "Apache httpd"
+iis = "Microsoft IIS"
+caddy = "Caddy"
+traefik = "Traefik"
+envoy = "Envoy"
+haproxy = "HAProxy"
+openssl = "OpenSSL"
+ubuntu = "Ubuntu"
+debian = "Debian"
+rhel = "Red Hat Enterprise Linux (or rebuild)"
+amazon_linux = "Amazon Linux"
+alpine = "Alpine Linux"
+windows = "Windows Server"
+openssh = "OpenSSH"
+dropbear = "Dropbear SSH"
+macos = "macOS"
+
+# ------------------------------------------------------------------ observed 2026-12-06
+[[rule]]
+id = "hdr-server-cloudflare"
+platform = "cloudflare"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^cloudflare$'
+confidence = "high"
+observed = "2026-12-06 cloudflare.com"
+
+[[rule]]
+id = "hdr-cf-ray"
+platform = "cloudflare"
+layer = "cdn"
+source = "header"
+field = "cf-ray"
+pattern = ''
+confidence = "high"
+observed = "2026-12-06 cloudflare.com"
+
+[[rule]]
+id = "hdr-server-sucuri"
+platform = "sucuri"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^Sucuri/Cloudproxy'
+confidence = "high"
+observed = "2026-12-06, a live Sucuri-fronted site"
+
+[[rule]]
+id = "hdr-x-sucuri-id"
+platform = "sucuri"
+layer = "cdn"
+source = "header"
+field = "x-sucuri-id"
+pattern = ''
+confidence = "high"
+observed = "2026-12-06, a live Sucuri-fronted site"
+
+[[rule]]
+id = "hdr-server-gws"
+platform = "google_frontend"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^gws$'
+confidence = "high"
+observed = "2026-12-06 google.com"
+
+[[rule]]
+id = "hdr-server-github"
+platform = "github"
+layer = "hosting"
+source = "header"
+field = "server"
+pattern = '^github\.com$'
+confidence = "high"
+observed = "2026-12-06 github.com"
+
+# ------------------------------------------------------------------ CDNs, load balancers, hosting
+[[rule]]
+id = "hdr-server-google-frontend"
+platform = "google_frontend"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^Google Frontend$'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-via-google"
+platform = "gcp_lb"
+layer = "load_balancer"
+source = "header"
+field = "via"
+pattern = '(?:^|,\s{0,3})1\.1 google(?:$|,)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-awselb"
+platform = "aws_elb"
+layer = "load_balancer"
+source = "header"
+field = "server"
+pattern = '^awselb/(?P<version>\d{1,2}\.\d{1,2})'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-amz-cf-id"
+platform = "cloudfront"
+layer = "cdn"
+source = "header"
+field = "x-amz-cf-id"
+pattern = ''
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-via-cloudfront"
+platform = "cloudfront"
+layer = "cdn"
+source = "header"
+field = "via"
+pattern = '\(CloudFront\)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-cloudfront"
+platform = "cloudfront"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^CloudFront$'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-amz-apigw-id"
+platform = "aws_apigw"
+layer = "load_balancer"
+source = "header"
+field = "x-amz-apigw-id"
+pattern = ''
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-azure-ref"
+platform = "azure_front_door"
+layer = "cdn"
+source = "header"
+field = "x-azure-ref"
+pattern = ''
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-vercel-id"
+platform = "vercel"
+layer = "hosting"
+source = "header"
+field = "x-vercel-id"
+pattern = ''
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-vercel"
+platform = "vercel"
+layer = "hosting"
+source = "header"
+field = "server"
+pattern = '^Vercel$'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-fastly-request-id"
+platform = "fastly"
+layer = "cdn"
+source = "header"
+field = "x-fastly-request-id"
+pattern = ''
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-served-by-fastly"
+platform = "fastly"
+layer = "cdn"
+source = "header"
+field = "x-served-by"
+pattern = '^cache-[a-z0-9-]{1,64}'
+confidence = "medium"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-akamai"
+platform = "akamai"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^AkamaiGHost'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-akamai-netstorage"
+platform = "akamai"
+layer = "cdn"
+source = "header"
+field = "server"
+pattern = '^AkamaiNetStorage'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-envoy"
+platform = "envoy"
+layer = "load_balancer"
+source = "header"
+field = "server"
+pattern = '^envoy$'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-x-envoy-upstream"
+platform = "envoy"
+layer = "load_balancer"
+source = "header"
+field = "x-envoy-upstream-service-time"
+pattern = ''
+confidence = "medium"
+observed = "convention"
+
+# ------------------------------------------------------------------ web servers + TLS library
+[[rule]]
+id = "hdr-server-nginx"
+platform = "nginx"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^nginx(?:/(?P<version>\d{1,3}(?:\.\d{1,4}){1,3}))?'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-openresty"
+platform = "nginx"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^openresty'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-apache"
+platform = "apache"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^Apache(?:/(?P<version>\d{1,3}(?:\.\d{1,4}){1,3}))?'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-openssl"
+platform = "openssl"
+layer = "tls_library"
+source = "header"
+field = "server"
+pattern = '\bOpenSSL/(?P<version>\d{1,2}\.\d{1,2}\.\d{1,3}[a-z]{0,2})'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-iis"
+platform = "iis"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^Microsoft-IIS/(?P<version>\d{1,2}\.\d{1,2})'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-caddy"
+platform = "caddy"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^Caddy\b'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-litespeed"
+platform = "litespeed"
+layer = "web_server"
+source = "header"
+field = "server"
+pattern = '^LiteSpeed'
+confidence = "high"
+observed = "convention"
+
+# ------------------------------------------------------------------ operating systems
+[[rule]]
+id = "hdr-server-os-ubuntu"
+platform = "ubuntu"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '\(Ubuntu\)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-os-debian"
+platform = "debian"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '\((?:Debian|Raspbian)\)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-os-rhel"
+platform = "rhel"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '\((?:Red Hat Enterprise Linux|Red Hat|RHEL|CentOS|CentOS Stream|Rocky Linux|AlmaLinux|Oracle Linux)\)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-os-amazon"
+platform = "amazon_linux"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '\(Amazon(?: Linux)?\)'
+confidence = "medium"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-os-win"
+platform = "windows"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '\(Win(?:32|64)\)'
+confidence = "medium"
+observed = "convention"
+
+[[rule]]
+id = "hdr-server-iis-windows"
+platform = "windows"
+layer = "os"
+source = "header"
+field = "server"
+pattern = '^Microsoft-IIS/'
+confidence = "medium"
+observed = "convention"
+
+# ------------------------------------------------------------------ certificate issuer
+[[rule]]
+id = "cert-issuer-amazon"
+platform = "aws_elb"
+layer = "load_balancer"
+source = "cert_issuer_org"
+pattern = '^Amazon$'
+confidence = "low"
+observed = "convention"
+
+# ------------------------------------------------------------------ SSH banner
+[[rule]]
+id = "ssh-openssh"
+platform = "openssh"
+layer = "ssh_server"
+source = "ssh_banner"
+pattern = 'OpenSSH_(?:for_Windows_)?(?P<version>\d{1,2}\.\d{1,2}(?:p\d{1,2})?)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "ssh-dropbear"
+platform = "dropbear"
+layer = "ssh_server"
+source = "ssh_banner"
+pattern = 'dropbear_(?P<version>[0-9.]{1,16})'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "ssh-os-ubuntu"
+platform = "ubuntu"
+layer = "os"
+source = "ssh_banner"
+pattern = '^SSH-[0-9.]{1,4}-\S{1,64} [^\n]{0,64}Ubuntu'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "ssh-os-debian"
+platform = "debian"
+layer = "os"
+source = "ssh_banner"
+pattern = '^SSH-[0-9.]{1,4}-\S{1,64} [^\n]{0,64}(?:Debian|Raspbian)'
+confidence = "high"
+observed = "convention"
+
+[[rule]]
+id = "ssh-os-windows"
+platform = "windows"
+layer = "os"
+source = "ssh_banner"
+pattern = 'OpenSSH_for_Windows_'
+confidence = "high"
+observed = "convention"

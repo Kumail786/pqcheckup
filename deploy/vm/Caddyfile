@@ -1,0 +1,12 @@
+# Caddy gets HTTPS certificates automatically (Let's Encrypt, ZeroSSL as fallback) and serves
+# HTTP/3. No access log is written: the app promises not to log raw IP addresses.
+# Caddy replaces any X-Forwarded-For a client sends with the real client IP; the app trusts it
+# with PQCHECKUP_TRUST_PROXY=local.
+{
+	email {$PQCHECKUP_ACME_EMAIL}
+}
+
+{$PQCHECKUP_SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

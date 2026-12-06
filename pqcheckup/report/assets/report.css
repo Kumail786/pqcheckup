@@ -1,0 +1,176 @@
+/* Post-Quantum Checkup report stylesheet (IMPLEMENTATION_PLAN.md §7.6). No external resources. */
+:root {
+  --ink: #1d2433;
+  --muted: #5b6475;
+  --line: #d9dee7;
+  --paper: #ffffff;
+  --tint: #f5f7fa;
+  --accent: #1f5fbf;
+  --a: #1a7f37;
+  --b: #5a8f00;
+  --c: #b58100;
+  --d: #c2560c;
+  --f: #c0262d;
+  --ng: #6b7280;
+  --mark: #e6f4ea;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--tint);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.pqck-report {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  background: var(--paper);
+}
+.pqck-report h1 { font-size: 1.9rem; margin: 0.2em 0 0.3em; line-height: 1.2; }
+.pqck-report h2 {
+  font-size: 1.45rem;
+  margin: 2.2em 0 0.6em;
+  padding-bottom: 0.25em;
+  border-bottom: 2px solid var(--line);
+}
+.pqck-report h3 { font-size: 1.15rem; margin: 1.6em 0 0.4em; }
+.pqck-report h4 { font-size: 1rem; margin: 1.2em 0 0.3em; color: var(--muted); }
+.pqck-report p, .pqck-report li { max-width: 78ch; }
+.pqck-report a { color: var(--accent); }
+.pqck-report code, .pqck-report pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+.pqck-report code { background: var(--tint); padding: 0.05em 0.3em; border-radius: 3px; }
+.pqck-report pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pqck-report pre code { background: none; padding: 0; color: inherit; }
+.brand { margin: 0; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
+.meta, .note, .muted { color: var(--muted); }
+.overall { display: flex; align-items: center; gap: 14px; margin: 12px 0 8px; }
+.overall p { margin: 0; font-size: 1.05rem; }
+
+/* grade badges */
+.grade {
+  display: inline-block;
+  min-width: 2em;
+  padding: 0.1em 0.45em;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+.grade-big { font-size: 2rem; min-width: 1.6em; }
+.grade-a { background: var(--a); }
+.grade-b { background: var(--b); }
+.grade-c { background: var(--c); }
+.grade-d { background: var(--d); }
+.grade-f { background: var(--f); }
+.grade-ng { background: var(--ng); }
+
+/* tables */
+.pqck-report table { width: 100%; border-collapse: collapse; margin: 0.6em 0 1em; font-size: 0.94rem; }
+.pqck-report th, .pqck-report td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pqck-report th { background: var(--tint); font-weight: 600; }
+.pqck-report td.num { text-align: right; white-space: nowrap; }
+.pqck-report tr.hit td { background: var(--mark); font-weight: 600; }
+.pqck-report tr.past td { color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+
+/* severities and support */
+.sev { font-weight: 600; white-space: nowrap; }
+.sev-critical { color: var(--f); }
+.sev-high { color: var(--d); }
+.sev-medium { color: var(--c); }
+.sev-low { color: var(--muted); }
+.sev-info { color: var(--muted); font-weight: 400; }
+.yes { color: var(--a); font-weight: 600; }
+.no { color: var(--muted); }
+.bad { color: var(--f); font-weight: 600; }
+.pq { background: var(--mark); }
+.urgent {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--f);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+/* fix cards */
+.card {
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 18px 12px;
+  margin: 1.2em 0;
+}
+.card h3 { margin-top: 0.8em; }
+.labels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.3em 0 0.6em; }
+.effort, .vlabel {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px solid var(--line);
+}
+.vlabel-v { border-color: var(--a); color: var(--a); }
+.vlabel-s { border-color: var(--c); color: #7a5600; background: #fff8e1; }
+.snippet-label { font-size: 0.88rem; color: var(--muted); margin-top: -0.4em; }
+.sources { font-size: 0.9rem; color: var(--muted); }
+.top-actions li { margin: 0.35em 0; }
+.endpoint, .sshbox { border-top: 1px dashed var(--line); margin-top: 1.4em; }
+.verdict { font-size: 1.05rem; }
+details { margin: 1em 0; }
+details summary { cursor: pointer; color: var(--accent); }
+dl.glossary dt { font-weight: 700; margin-top: 0.8em; }
+dl.glossary dd { margin: 0.2em 0 0 0; max-width: 78ch; }
+.report-footer {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .pqck-report { padding: 16px 12px 32px; }
+  .pqck-report table { font-size: 0.85rem; }
+}
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  .pqck-report { max-width: none; padding: 0; }
+  /* Only the big reference blocks start a new page; short sections (SSH, code) flow on. */
+  .pqck-report section { break-before: auto; }
+  .pqck-report section#endpoints, .pqck-report section#grading { break-before: page; }
+  .pqck-report tr, .pqck-report pre { break-inside: avoid; page-break-inside: avoid; }
+  .card h3, .card h4 { break-after: avoid; }
+  .pqck-report h2, .pqck-report h3, .pqck-report h4 { break-after: avoid; }
+  .pqck-report a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  /* PDFs keep links clickable; spelling out URLs inside tables only makes rows tall. */
+  .pqck-report td a[href^="http"]::after { content: none; }
+  .pqck-report pre { background: #fff; color: #000; border: 1px solid var(--line); }
+  .grade, .urgent { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  details summary { color: var(--ink); }
+}

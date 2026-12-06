@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Is your website ready for post-quantum encryption?</h1>
+  <p class="lede">Post-Quantum Checkup checks whether visitors to your site already get post-quantum key exchange.</p>
+  <p class="lede">You get an A–F grade, the exact fix for the platform we detect, and the deadlines that apply to you.</p>
+  <p class="lede">Free, no sign-up, results in about 30 seconds.</p>
+</section>
+
+<form class="card scan-form" method="post" action="/scan" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}
+  <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+  <div class="field-row">
+    <div class="field grow">
+      <label for="domain">Website domain</label>
+      <input id="domain" name="domain" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" maxlength="300" required placeholder="example.com" value="{{ form.domain or '' }}">
+    </div>
+    <div class="field port-field">
+      <label for="port">Port</label>
+      {% if allow_private %}
+      <input id="port" name="port" type="text" inputmode="numeric" maxlength="5" value="{{ form.port or '443' }}">
+      {% else %}
+      <select id="port" name="port">
+        <option value="443"{% if form.port != "8443" %} selected{% endif %}>443</option>
+        <option value="8443"{% if form.port == "8443" %} selected{% endif %}>8443</option>
+      </select>
+      {% endif %}
+    </div>
+  </div>
+
+  <fieldset class="field group">
+    <legend>SSH server <span class="muted">(optional)</span></legend>
+    <label class="check"><input type="checkbox" name="ssh" value="on"{% if form.ssh %} checked{% endif %}> Also check the SSH server on port 22</label>
+    <label class="check"><input type="checkbox" name="ssh_authorized" value="on"> I own this host or am authorized to test it</label>
+    <p class="hint">We only read the SSH version line and the key-exchange list. We never log in.</p>
+  </fieldset>
+
+  <details class="field group"{% if form.situations or form.shelf_life %} open{% endif %}>
+    <summary>Your situation <span class="muted">(optional)</span></summary>
+    <fieldset class="plain">
+      <legend>Which rules apply to you?</legend>
+      {% for s in situations %}
+      <label class="check"><input type="checkbox" name="situation" value="{{ s.key }}"{% if s.key in form.situations %} checked{% endif %}> <span><strong>{{ s.label }}</strong> <span class="muted">{{ s.hint }}</span></span></label>
+      {% endfor %}
+      <p class="hint">Not sure? Leave these empty and we show every deadline we track.</p>
+    </fieldset>
+    <div class="field">
+      <label for="shelf_life">How long must data sent to this site stay secret?</label>
+      <select id="shelf_life" name="shelf_life">
+        {% for key, label, _ in shelf_life %}
+        <option value="{{ key }}"{% if key == form.shelf_life %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <p class="hint">Long-lived secrets make the key-exchange fix more urgent. It never changes the grade.</p>
+    </div>
+  </details>
+
+  <button class="btn btn-primary btn-wide" type="submit">Check my website</button>
+  <p class="fine">We send ordinary handshakes, like a browser does. <a href="/about">What we check</a> · <a href="/terms">Terms</a></p>
+</form>
+
+<section class="features" aria-label="What you get">
+  <div class="feature">
+    <h2>A clear grade</h2>
+    <p>One A–F grade for post-quantum key exchange, TLS versions and your certificate. Share it with one link.</p>
+  </div>
+  <div class="feature">
+    <h2>The exact fix</h2>
+    <p>Steps for the server, CDN or load balancer we detect, plus a command to check the fix worked.</p>
+  </div>
+  <div class="feature">
+    <h2>Your deadlines</h2>
+    <p>SAMA, PCI DSS, EU, US and UK dates that apply to you, with the days left.</p>
+  </div>
+</section>
+
+<section class="card explainer">
+  <h2>Why check now?</h2>
+  <p>Traffic recorded today could be decrypted once a large quantum computer exists. This is called “harvest now, decrypt later”.</p>
+  <p>Hybrid post-quantum key exchange (X25519MLKEM768) protects traffic against it for modern browsers. On many servers it is a configuration change or an upgrade.</p>
+</section>
+
+<section class="card explainer">
+  <h2>Have source code too?</h2>
+  <p>Upload a zip for a private check of the cryptography in your code, configs and dependencies. <a href="/code">Check code</a>.</p>
+  <p class="muted">Sensitive code? Use the free command-line tool or GitHub Action, so your code never leaves your machine.</p>
+</section>
+{% endblock %}

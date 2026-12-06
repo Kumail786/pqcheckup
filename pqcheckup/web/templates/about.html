@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}How Post-Quantum Checkup works · Post-Quantum Checkup{% endblock %}
+{% macro table(t, caption) %}
+{% set headers, rows = t %}
+<div class="table-wrap">
+<table>
+  <caption>{{ caption }}</caption>
+  <thead><tr>{% for h in headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+{% block content %}
+<section class="hero">
+  <h1>How Post-Quantum Checkup works</h1>
+  <p class="lede">We connect to your website the way a modern browser does, and record which key exchange it agrees to. We never log in, exploit anything or crawl your site.</p>
+</section>
+
+<section class="card" id="what-we-check">
+  <h2>What we send</h2>
+  {% if probe_doc %}
+  {{ table(probe_doc, "Probes in one scan") }}
+  {% else %}
+  <div class="table-wrap">
+  <table>
+    <caption>Probes in one scan</caption>
+    <thead><tr><th scope="col">Check</th><th scope="col">What we send</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+      {% for name, sent, why in probes %}<tr><td>{{ name }}</td><td>{{ sent }}</td><td>{{ why }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <ul class="ticks">
+    <li>About 20 connections per scan, at most 4 at a time, 50 ms apart.</li>
+    <li>Ports 443 and 8443 only, plus 22 for SSH when you ask and confirm you are authorized.</li>
+    <li>We connect to one address of your domain and keep it for the whole scan.</li>
+    <li>We only connect to public addresses. Private, internal and cloud-metadata addresses are refused.</li>
+    <li>Results are cached for an hour, so repeated checks do not reach your server again.</li>
+  </ul>
+</section>
+
+<section class="card" id="identify">
+  <h2>How we identify ourselves</h2>
+  <dl class="facts">
+    <dt>HTTP User-Agent</dt><dd><code>{{ user_agent }}</code></dd>
+    <dt>SSH identification</dt><dd><code>{{ ssh_ident }}</code></dd>
+    <dt>Scanner addresses</dt>
+    <dd>{% if scanner_ips %}{% for ip in scanner_ips %}<code>{{ ip }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Published here once the service is deployed.{% endif %}</dd>
+    <dt>Opt out</dt><dd>Domain owners can <a href="/opt-out">block all checks</a> of their domain.</dd>
+  </dl>
+</section>
+
+<section class="card" id="grading">
+  <h2>How we grade (rubric v{{ rubric_version }})</h2>
+  <p>Step 1: the base grade comes from what a modern browser gets for key exchange.</p>
+  {{ table(rubric.base, "Base grade") }}
+  <p>Step 2: caps. Each cap that applies limits the grade. The final grade is the worst of the base and all caps.</p>
+  {{ table(rubric.caps, "Caps") }}
+  <p>Certificates signed with RSA or ECDSA do not lower the grade. No browser-trusted post-quantum certificate exists yet, so there is nothing to change today.</p>
+  <h3>Code grade (private, never on a share page)</h3>
+  <p>Only findings in production code, configs and dependency manifests count. Tests, examples, docs and vendored files are listed but excluded.</p>
+  {{ table(rubric.code, "Code grade") }}
+  <p class="muted">Your data shelf-life can mark a fix as urgent. It never changes the grade, so grades stay comparable.</p>
+</section>
+
+<section class="card" id="limits">
+  <h2>Limits</h2>
+  <ul class="ticks">
+    <li>“Inconclusive” is not “no”. Some firewalls drop unusual handshakes; we say so instead of guessing.</li>
+    <li>We test one address. Large sites can run different software behind different addresses.</li>
+    <li>No findings in code is not proof that none exist. We read the files we can, without running them.</li>
+    <li>The grade supports your PCI DSS 12.3.3 or SAMA inventory work. It is not a certification.</li>
+  </ul>
+</section>
+
+<section class="card" id="data">
+  <h2>Your data</h2>
+  <ul class="ticks">
+    <li>Website results: unlisted links, deleted after {{ site.result_retention_days }} days.</li>
+    <li>Code uploads: read in place, never run, deleted when the check ends. Results without snippets, deleted after {{ site.code_retention_hours }} hours.</li>
+    <li>IP addresses: stored only as keyed hashes for rate limiting, deleted after 24 hours.</li>
+    <li>No trackers, analytics cookies or third-party scripts. See the <a href="/privacy">privacy notice</a>.</li>
+  </ul>
+  {% if site.contact_email %}<p>Questions: <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.</p>{% endif %}
+</section>
+{% endblock %}

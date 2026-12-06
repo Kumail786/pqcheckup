@@ -1,0 +1,156 @@
+# OpenSSH config rules (sshd_config, ssh_config, *_config.d/*, Apple /etc/ssh/crypto.conf).
+# Written from the OpenSSH man pages (sshd_config(5), ssh_config(5)) and Apple's macOS notes.
+schema_version = 1
+
+[[rule]]
+id = "CFG-SSH-KEX-NO-PQ"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH key exchange list without a post-quantum method"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+directive = "KexAlgorithms"
+check = "list_lacks_all"
+split = '[,\s]{1,5}'
+skip_prefixes = ["+", "-", "^"]
+tokens = ["mlkem768x25519-sha256", "sntrup761x25519-sha512", "sntrup761x25519-sha512@openssh.com", "mlkem768nistp256-sha256", "mlkem1024nistp384-sha384"]
+message = "This KexAlgorithms list replaces OpenSSH's defaults and has no post-quantum method, so recorded SSH sessions could be decrypted later. Put mlkem768x25519-sha256 first (OpenSSH 9.9+)."
+remediation = ["openssh.pq_kex"]
+references = ["https://man.openbsd.org/sshd_config#KexAlgorithms"]
+
+[[rule]]
+id = "CFG-SSH-KEX-CLASSICAL-FIRST"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH prefers classical key exchange over post-quantum"
+category = "QV-KEX"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDH"
+directive = "KexAlgorithms"
+check = "value_matches"
+pattern = ['^\^\s{0,3}(?!mlkem|sntrup)', '^(?![+\-^])(?!mlkem|sntrup)[^,\s]{1,100},[^\n]{0,2000}(?:mlkem|sntrup)']
+message = "A classical key exchange is listed before the post-quantum one, so most connections will not get post-quantum protection. Put mlkem768x25519-sha256 first. On macOS, /etc/ssh/crypto.conf `KexAlgorithms ^ecdh-sha2-nistp256` does this."
+remediation = ["macos.ssh_client_pq_first", "openssh.pq_kex"]
+
+[[rule]]
+id = "CFG-SSH-KEX-PQ-REMOVED"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH config removes post-quantum key exchange"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+directive = "KexAlgorithms"
+check = "value_matches"
+pattern = ['^-[^\n]{0,2000}(?:mlkem|sntrup)']
+message = "This line removes the post-quantum key exchange from OpenSSH's defaults. Delete it."
+remediation = ["openssh.pq_kex"]
+
+[[rule]]
+id = "CFG-SSH-WEAK-KEX"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH enables SHA-1 or small-group Diffie-Hellman key exchange"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "SHA-1"
+directive = "KexAlgorithms"
+check = "list_contains_any"
+split = '[,\s]{1,5}'
+strip_chars = "+^"
+skip_prefixes = ["-"]
+tokens = ["diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group-exchange-sha1", "gss-gex-sha1-", "gss-group1-sha1-", "gss-group14-sha1-"]
+message = "SHA-1 and 1024-bit Diffie-Hellman key exchange are weak today. Remove them."
+remediation = ["openssh.remove_weak"]
+
+[[rule]]
+id = "CFG-SSH-DSS"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH accepts DSA (ssh-dss) keys"
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DSA"
+directive = ["HostKeyAlgorithms", "PubkeyAcceptedAlgorithms", "PubkeyAcceptedKeyTypes", "HostbasedAcceptedAlgorithms", "HostbasedAcceptedKeyTypes", "CASignatureAlgorithms"]
+check = "list_contains_any"
+split = '[,\s]{1,5}'
+strip_chars = "+^"
+skip_prefixes = ["-"]
+tokens = ["ssh-dss", "ssh-dss-cert-v01@openssh.com"]
+message = "DSA (ssh-dss) keys are limited to 1024 bits and were removed from OpenSSH 10. Remove ssh-dss and use Ed25519 keys."
+remediation = ["openssh.remove_weak"]
+
+[[rule]]
+id = "CFG-SSH-HOSTKEY-DSA-FILE"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH server uses a DSA host key"
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DSA"
+directive = "HostKey"
+check = "value_matches"
+pattern = ['(?i)ssh_host_dsa_key']
+message = "This server loads a DSA host key, which is too weak and no longer supported by OpenSSH 10. Remove it and use an Ed25519 host key."
+remediation = ["openssh.remove_weak"]
+
+[[rule]]
+id = "CFG-SSH-RSA-SHA1"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH accepts ssh-rsa (RSA with SHA-1) signatures"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "SHA-1"
+directive = ["HostKeyAlgorithms", "PubkeyAcceptedAlgorithms", "PubkeyAcceptedKeyTypes", "HostbasedAcceptedAlgorithms", "HostbasedAcceptedKeyTypes", "CASignatureAlgorithms"]
+check = "list_contains_any"
+split = '[,\s]{1,5}'
+strip_chars = "+^"
+skip_prefixes = ["-"]
+tokens = ["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"]
+message = "ssh-rsa signs with SHA-1, which is broken. Remove it; RSA keys keep working with rsa-sha2-256 / rsa-sha2-512."
+remediation = ["openssh.remove_weak"]
+
+[[rule]]
+id = "CFG-SSH-WEAK-CIPHERS"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH enables broken ciphers"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "3DES"
+directive = "Ciphers"
+check = "list_contains_any"
+split = '[,\s]{1,5}'
+strip_chars = "+^"
+skip_prefixes = ["-"]
+tokens = ["3des-cbc", "arcfour", "arcfour128", "arcfour256", "blowfish-cbc", "cast128-cbc", "rijndael-cbc@lysator.liu.se"]
+message = "This cipher list enables 3DES, RC4 (arcfour), Blowfish or CAST, which are weak today. Remove them."
+remediation = ["openssh.remove_weak"]
+
+[[rule]]
+id = "CFG-SSH-WEAK-MACS"
+kind = "config"
+config_types = ["ssh"]
+title = "SSH enables MD5 or truncated MACs"
+category = "WEAK"
+severity = "medium"
+confidence = "high"
+algorithm = "HMAC-MD5"
+directive = "MACs"
+check = "list_contains_any"
+split = '[,\s]{1,5}'
+strip_chars = "+^"
+skip_prefixes = ["-"]
+tokens = ["hmac-md5", "hmac-md5-96", "hmac-md5-etm@openssh.com", "hmac-md5-96-etm@openssh.com", "hmac-sha1-96", "hmac-sha1-96-etm@openssh.com", "umac-64@openssh.com", "hmac-ripemd160"]
+message = "This MAC list enables MD5 or truncated MACs. Remove them and keep the -etm SHA-2 MACs."
+remediation = ["openssh.remove_weak"]

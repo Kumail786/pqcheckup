@@ -1,0 +1,7 @@
+{
+  "require": {
+    "php": ">=8.1",
+    "firebase/php-jwt": "^6.10",
+    "phpseclib/phpseclib": "~3.0"
+  }
+}

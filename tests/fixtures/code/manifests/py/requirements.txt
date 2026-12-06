@@ -1,0 +1,6 @@
+# pinned deps
+cryptography==46.0.3
+PyJWT[crypto]>=2.8
+requests==2.32.3
+pycrypto==2.6.1  # legacy
+-r other.txt

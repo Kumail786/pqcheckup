@@ -1,0 +1,433 @@
+{
+  "host": "apache.example.com",
+  "port": 443,
+  "ip": "203.0.113.20",
+  "resolved_ips": [
+    "203.0.113.20"
+  ],
+  "tls": {
+    "reachable": true,
+    "kex_status": "classical_only",
+    "versions": {
+      "tls1_0": false,
+      "tls1_1": false,
+      "tls1_2": true,
+      "tls1_3": true
+    },
+    "control": {
+      "name": "control:x25519",
+      "outcome": "hrr",
+      "offered_groups": [
+        29
+      ],
+      "key_share_groups": [],
+      "alert": null,
+      "is_hrr": true,
+      "selected_version": 772,
+      "selected_group": 29,
+      "server_share_len": null,
+      "cipher_suite": 4865,
+      "downgrade_sentinel": false,
+      "attempts": 1,
+      "elapsed_ms": 36,
+      "detail": ""
+    },
+    "groups": [
+      {
+        "code": 4588,
+        "name": "X25519MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x11ec",
+          "outcome": "alert",
+          "offered_groups": [
+            4588
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 4587,
+        "name": "SecP256r1MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x11eb",
+          "outcome": "alert",
+          "offered_groups": [
+            4587
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 4589,
+        "name": "SecP384r1MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x11ed",
+          "outcome": "alert",
+          "offered_groups": [
+            4589
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 512,
+        "name": "MLKEM512",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x0200",
+          "outcome": "alert",
+          "offered_groups": [
+            512
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 513,
+        "name": "MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x0201",
+          "outcome": "alert",
+          "offered_groups": [
+            513
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 514,
+        "name": "MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x0202",
+          "outcome": "alert",
+          "offered_groups": [
+            514
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 25497,
+        "name": "X25519Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x6399",
+          "outcome": "alert",
+          "offered_groups": [
+            25497
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      },
+      {
+        "code": 25498,
+        "name": "SecP256r1Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_supported",
+        "probe": {
+          "name": "group:0x639a",
+          "outcome": "alert",
+          "offered_groups": [
+            25498
+          ],
+          "key_share_groups": [],
+          "alert": 40,
+          "is_hrr": false,
+          "selected_version": null,
+          "selected_group": null,
+          "server_share_len": null,
+          "cipher_suite": null,
+          "downgrade_sentinel": false,
+          "attempts": 1,
+          "elapsed_ms": 38,
+          "detail": "handshake_failure"
+        }
+      }
+    ],
+    "preference": {
+      "name": "preference",
+      "outcome": "hrr",
+      "offered_groups": [
+        4588,
+        29
+      ],
+      "key_share_groups": [],
+      "alert": null,
+      "is_hrr": true,
+      "selected_version": 772,
+      "selected_group": 29,
+      "server_share_len": null,
+      "cipher_suite": 4865,
+      "downgrade_sentinel": false,
+      "attempts": 1,
+      "elapsed_ms": 37,
+      "detail": ""
+    },
+    "realistic": {
+      "name": "realistic",
+      "outcome": "server_hello",
+      "offered_groups": [
+        4588,
+        29,
+        23
+      ],
+      "key_share_groups": [
+        4588,
+        29
+      ],
+      "alert": null,
+      "is_hrr": false,
+      "selected_version": 772,
+      "selected_group": 29,
+      "server_share_len": 32,
+      "cipher_suite": 4865,
+      "downgrade_sentinel": false,
+      "attempts": 1,
+      "elapsed_ms": 52,
+      "detail": ""
+    },
+    "realistic_status": "ok",
+    "preferred_group": 29,
+    "preferred_group_name": "x25519",
+    "legacy_probes": [
+      {
+        "name": "version:tls1.2",
+        "outcome": "server_hello",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": null,
+        "is_hrr": false,
+        "selected_version": 771,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": 49199,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 44,
+        "detail": ""
+      },
+      {
+        "name": "version:tls1.1",
+        "outcome": "alert",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": 70,
+        "is_hrr": false,
+        "selected_version": null,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": null,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 39,
+        "detail": "protocol_version"
+      },
+      {
+        "name": "version:tls1.0",
+        "outcome": "alert",
+        "offered_groups": [
+          29,
+          23,
+          24
+        ],
+        "key_share_groups": [],
+        "alert": 70,
+        "is_hrr": false,
+        "selected_version": null,
+        "selected_group": null,
+        "server_share_len": null,
+        "cipher_suite": null,
+        "downgrade_sentinel": false,
+        "attempts": 1,
+        "elapsed_ms": 39,
+        "detail": "protocol_version"
+      }
+    ],
+    "errors": []
+  },
+  "cert": {
+    "trusted": true,
+    "hostname_match": true,
+    "verify_error": null,
+    "chain": [
+      {
+        "position": 0,
+        "subject": "CN=apache.example.com",
+        "issuer": "CN=E6,O=Let's Encrypt,C=US",
+        "issuer_org": "Let's Encrypt",
+        "serial_hex": "8fa0c28761f3131698edfae43bb40d61",
+        "not_before": "2026-11-01T00:00:00Z",
+        "not_after": "2027-01-30T00:00:00Z",
+        "lifetime_days": 90,
+        "days_remaining": 54,
+        "key_algorithm": "ECDSA",
+        "key_size": 256,
+        "curve": "P-256",
+        "key_oid": "1.2.840.10045.2.1",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "signature_oid": "1.2.840.10045.4.3.3",
+        "signature_hash": "SHA-384",
+        "sha256_fingerprint": "d4b6157e8d99e1c626c4a809f176bfb574b24593cbe846e1ed6c92eb2cadecc3",
+        "spki_sha256": "83b3d10726c0d96d9de73a0027599b6d62df54a04ff3fb169f29c53411123573",
+        "is_ca": false,
+        "self_signed": false,
+        "san_dns": [
+          "apache.example.com"
+        ]
+      },
+      {
+        "position": 1,
+        "subject": "CN=E6,O=Let's Encrypt,C=US",
+        "issuer": "CN=ISRG Root X2,O=Internet Security Research Group,C=US",
+        "issuer_org": "Internet Security Research Group",
+        "serial_hex": "333ff69e6ef7fe8d67ea7dfa507475dc",
+        "not_before": "2024-03-13T00:00:00Z",
+        "not_after": "2027-03-12T00:00:00Z",
+        "lifetime_days": 1094,
+        "days_remaining": 95,
+        "key_algorithm": "ECDSA",
+        "key_size": 384,
+        "curve": "P-384",
+        "key_oid": "1.2.840.10045.2.1",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "signature_oid": "1.2.840.10045.4.3.3",
+        "signature_hash": "SHA-384",
+        "sha256_fingerprint": "27d660445f2ba73f37910dabef26f7d21e2efc106846c93fb4e6578ebd7c8d44",
+        "spki_sha256": "8eda9801e5ee422ce1bfcfdf948f27f3a2eaf24839c12de6d81a6ad2e4ee8678",
+        "is_ca": true,
+        "self_signed": false,
+        "san_dns": []
+      }
+    ],
+    "chain_source": "verified",
+    "negotiated_protocol": "TLSv1.3",
+    "negotiated_cipher": "TLS_AES_256_GCM_SHA384",
+    "error": null
+  },
+  "ssh": null,
+  "http3": null,
+  "http_status": 200,
+  "http_headers": {
+    "server": "Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13",
+    "content-type": "text/html; charset=UTF-8"
+  },
+  "platforms": [
+    {
+      "key": "apache",
+      "name": "Apache httpd",
+      "layer": "web_server",
+      "version": "2.4.58",
+      "evidence": "server: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13",
+      "confidence": "high"
+    },
+    {
+      "key": "openssl",
+      "name": "OpenSSL",
+      "layer": "tls_library",
+      "version": "3.0.13",
+      "evidence": "server: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13",
+      "confidence": "high"
+    },
+    {
+      "key": "ubuntu",
+      "name": "Ubuntu",
+      "layer": "os",
+      "version": null,
+      "evidence": "server: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13",
+      "confidence": "high"
+    }
+  ],
+  "scanned_at": "2026-12-06T12:00:00Z",
+  "duration_ms": 2260,
+  "error": null
+}

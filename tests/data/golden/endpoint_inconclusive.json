@@ -1,0 +1,121 @@
+{
+  "host": "inconclusive.example.com",
+  "port": 443,
+  "ip": "203.0.113.50",
+  "resolved_ips": [
+    "203.0.113.50"
+  ],
+  "tls": {
+    "reachable": true,
+    "kex_status": "inconclusive",
+    "versions": {
+      "tls1_0": null,
+      "tls1_1": null,
+      "tls1_2": null,
+      "tls1_3": null
+    },
+    "control": {
+      "name": "control:secp256r1",
+      "outcome": "timeout",
+      "offered_groups": [
+        23
+      ],
+      "key_share_groups": [],
+      "alert": null,
+      "is_hrr": false,
+      "selected_version": null,
+      "selected_group": null,
+      "server_share_len": null,
+      "cipher_suite": null,
+      "downgrade_sentinel": false,
+      "attempts": 2,
+      "elapsed_ms": 6000,
+      "detail": "no response within 6.0 s"
+    },
+    "groups": [
+      {
+        "code": 4588,
+        "name": "X25519MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 4587,
+        "name": "SecP256r1MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 4589,
+        "name": "SecP384r1MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 512,
+        "name": "MLKEM512",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 513,
+        "name": "MLKEM768",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 514,
+        "name": "MLKEM1024",
+        "kind": "pq_standard",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 25497,
+        "name": "X25519Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_tested",
+        "probe": null
+      },
+      {
+        "code": 25498,
+        "name": "SecP256r1Kyber768Draft00",
+        "kind": "pq_obsolete",
+        "support": "not_tested",
+        "probe": null
+      }
+    ],
+    "preference": null,
+    "realistic": null,
+    "realistic_status": "skipped:no-tls13",
+    "preferred_group": null,
+    "preferred_group_name": null,
+    "legacy_probes": [],
+    "errors": [
+      "control probes got no response (x25519, secp256r1); a firewall or middlebox may be dropping unfamiliar ClientHellos"
+    ]
+  },
+  "cert": {
+    "trusted": null,
+    "hostname_match": null,
+    "verify_error": null,
+    "chain": [],
+    "chain_source": "leaf_only",
+    "negotiated_protocol": null,
+    "negotiated_cipher": null,
+    "error": "timed out after 6.0 s"
+  },
+  "ssh": null,
+  "http3": null,
+  "http_status": null,
+  "http_headers": {},
+  "platforms": [],
+  "scanned_at": "2026-12-06T12:00:00Z",
+  "duration_ms": 26400,
+  "error": null
+}

@@ -1,0 +1,16 @@
+# Allowlist: only what the image needs (keeps secrets, databases and local state out).
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!pqcheckup/
+!docker-entrypoint.sh
+
+# Never ship caches or local databases even inside allowed paths.
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.DS_Store

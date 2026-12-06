@@ -1,0 +1,1124 @@
+# Package -> crypto signal table for manifest scanning (IMPLEMENTATION_PLAN.md §6.5).
+# Owner: workstream B. Seeded from code_scanning_rules.md Q2 (2026-12-06); names are canonical
+# registry names. A manifest hit means the crypto is *available*, not that it is *used*.
+#
+# [[package]]
+#   ecosystem        pypi | npm | go | maven | rubygems | composer | cargo | cocoapods | swiftpm | nuget
+#   name             registry name, lower-case; "*" wildcards allowed (e.g. bcprov-*)
+#   signal           qv (quantum-vulnerable) | weak (classically broken) | pq (post-quantum)
+#   algorithms       constants.ALGORITHM_IDS; the first one is the finding's algorithm
+#   note             completes "This project depends on a library that ..."
+#   remediation      optional constants.REMEDIATION_IDS
+#   pq_from_version  optional: first version that ships ML-KEM / ML-DSA
+schema_version = 1
+
+# ------------------------------------------------------------------------------------- PyPI
+[[package]]
+ecosystem = "pypi"
+name = "cryptography"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH", "X25519", "Ed25519"]
+note = "offers RSA and elliptic-curve algorithms"
+remediation = ["code.python.pyca_pq"]
+pq_from_version = "47.0.0"
+
+[[package]]
+ecosystem = "pypi"
+name = "pycryptodome"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "DSA"]
+note = "offers RSA, DSA and elliptic-curve algorithms"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "pypi"
+name = "pycryptodomex"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "DSA"]
+note = "offers RSA, DSA and elliptic-curve algorithms"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "pypi"
+name = "pycrypto"
+signal = "weak"
+algorithms = ["DES", "RSA", "MD5"]
+note = "is abandoned since 2013 and has known vulnerabilities"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "pypi"
+name = "rsa"
+signal = "qv"
+algorithms = ["RSA"]
+note = "offers RSA encryption and signatures (PKCS#1 v1.5 only)"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "pypi"
+name = "ecdsa"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers ECDSA signatures and ECDH key agreement"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "pypi"
+name = "pyjwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms (RS256, ES256 ...)"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "pypi"
+name = "python-jose"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "pypi"
+name = "jwcrypto"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "X25519"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "pypi"
+name = "authlib"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "pypi"
+name = "josepy"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "pypi"
+name = "paramiko"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519", "ECDH"]
+note = "uses RSA, ECDSA and Ed25519 keys for SSH"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "pypi"
+name = "asyncssh"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519", "ECDH"]
+note = "uses RSA, ECDSA and Ed25519 keys for SSH"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "pypi"
+name = "pyopenssl"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "wraps OpenSSL keys and certificates (RSA and elliptic curves)"
+remediation = ["code.python.pyca_pq"]
+
+[[package]]
+ecosystem = "pypi"
+name = "pynacl"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "pypi"
+name = "coincurve"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "pypi"
+name = "secp256k1"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "pypi"
+name = "eth-account"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "pypi"
+name = "eth-keys"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "pypi"
+name = "web3"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "pypi"
+name = "m2crypto"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "wraps OpenSSL RSA and elliptic-curve algorithms"
+
+[[package]]
+ecosystem = "pypi"
+name = "pgpy"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "uses OpenPGP keys (RSA or elliptic curves)"
+
+[[package]]
+ecosystem = "pypi"
+name = "python-gnupg"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "uses OpenPGP keys (RSA or elliptic curves) through GnuPG"
+
+[[package]]
+ecosystem = "pypi"
+name = "liboqs-python"
+signal = "pq"
+algorithms = ["ML-KEM-768", "ML-DSA-65"]
+note = "offers post-quantum ML-KEM and ML-DSA (liboqs)"
+
+[[package]]
+ecosystem = "pypi"
+name = "kyber-py"
+signal = "pq"
+algorithms = ["Kyber-prestandard"]
+note = "offers pre-standard Kyber; update to the FIPS 203 ML-KEM names"
+
+[[package]]
+ecosystem = "pypi"
+name = "dilithium-py"
+signal = "pq"
+algorithms = ["Dilithium-prestandard"]
+note = "offers pre-standard Dilithium; update to the FIPS 204 ML-DSA names"
+
+[[package]]
+ecosystem = "pypi"
+name = "pqcrypto"
+signal = "pq"
+algorithms = ["ML-KEM-768"]
+note = "offers post-quantum algorithms"
+
+# ------------------------------------------------------------------------------------- npm
+[[package]]
+ecosystem = "npm"
+name = "jsonwebtoken"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms (RS256, ES256 ...)"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "jose"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs and encrypts tokens with RSA, elliptic-curve and EdDSA keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "jws"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "jwa"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "node-jose"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "jsrsasign"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "offers RSA and ECDSA signatures and certificates"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "npm"
+name = "node-forge"
+signal = "qv"
+algorithms = ["RSA", "Ed25519", "MD5"]
+note = "offers RSA, Ed25519 and legacy hashes and ciphers"
+remediation = ["code.node.tls_groups"]
+
+[[package]]
+ecosystem = "npm"
+name = "node-rsa"
+signal = "qv"
+algorithms = ["RSA"]
+note = "offers RSA encryption and signatures"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "npm"
+name = "elliptic"
+signal = "qv"
+algorithms = ["ECDSA", "secp256k1", "Ed25519"]
+note = "offers elliptic-curve signatures and key agreement"
+
+[[package]]
+ecosystem = "npm"
+name = "tweetnacl"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "npm"
+name = "libsodium-wrappers"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "npm"
+name = "sodium-native"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "npm"
+name = "secp256k1"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "npm"
+name = "@noble/secp256k1"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "npm"
+name = "@noble/curves"
+signal = "qv"
+algorithms = ["ECDSA", "Ed25519", "X25519", "secp256k1"]
+note = "offers elliptic-curve signatures and key agreement"
+
+[[package]]
+ecosystem = "npm"
+name = "@noble/ed25519"
+signal = "qv"
+algorithms = ["Ed25519"]
+note = "offers Ed25519 signatures"
+
+[[package]]
+ecosystem = "npm"
+name = "ethers"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "npm"
+name = "web3"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "npm"
+name = "viem"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "npm"
+name = "bitcoinjs-lib"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Bitcoin transactions with secp256k1"
+
+[[package]]
+ecosystem = "npm"
+name = "openpgp"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "X25519"]
+note = "uses OpenPGP keys (RSA or elliptic curves)"
+
+[[package]]
+ecosystem = "npm"
+name = "ssh2"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519", "ECDH"]
+note = "uses classical SSH key exchange and host keys"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "npm"
+name = "@peculiar/x509"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "creates and parses RSA and ECDSA certificates"
+remediation = ["cert.no_public_pq_yet"]
+
+[[package]]
+ecosystem = "npm"
+name = "pkijs"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "creates and parses RSA and ECDSA certificates"
+remediation = ["cert.no_public_pq_yet"]
+
+[[package]]
+ecosystem = "npm"
+name = "crypto-js"
+signal = "weak"
+algorithms = ["MD5", "SHA-1", "DES", "3DES", "RC4"]
+note = "exports MD5, SHA-1, DES, Triple DES and RC4"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "npm"
+name = "md5"
+signal = "weak"
+algorithms = ["MD5"]
+note = "computes MD5 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "npm"
+name = "sha1"
+signal = "weak"
+algorithms = ["SHA-1"]
+note = "computes SHA-1 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "npm"
+name = "js-md5"
+signal = "weak"
+algorithms = ["MD5"]
+note = "computes MD5 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "npm"
+name = "@noble/post-quantum"
+signal = "pq"
+algorithms = ["ML-KEM-768", "ML-DSA-65", "SLH-DSA"]
+note = "offers post-quantum ML-KEM, ML-DSA and SLH-DSA"
+
+# ------------------------------------------------------------------------------------- Go
+[[package]]
+ecosystem = "go"
+name = "golang.org/x/crypto"
+signal = "qv"
+algorithms = ["X25519", "Ed25519", "RSA"]
+note = "offers curve25519, ed25519 and SSH (classical key exchange)"
+remediation = ["code.go.curve_preferences"]
+
+[[package]]
+ecosystem = "go"
+name = "github.com/golang-jwt/jwt*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs tokens with RSA, ECDSA or EdDSA"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "go"
+name = "github.com/dgrijalva/jwt-go"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or ECDSA (and is deprecated)"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "go"
+name = "github.com/lestrrat-go/jwx*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs and encrypts tokens with RSA, ECDSA or EdDSA"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "go"
+name = "github.com/go-jose/go-jose*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "go"
+name = "gopkg.in/square/go-jose*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "go"
+name = "github.com/decred/dcrd/dcrec/secp256k1*"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "go"
+name = "github.com/btcsuite/btcd/btcec*"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "go"
+name = "github.com/ethereum/go-ethereum"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "go"
+name = "github.com/protonmail/go-crypto"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "X25519"]
+note = "uses OpenPGP keys (RSA or elliptic curves)"
+
+[[package]]
+ecosystem = "go"
+name = "github.com/cloudflare/circl"
+signal = "pq"
+algorithms = ["ML-KEM-768", "ML-DSA-65", "X-Wing"]
+note = "offers post-quantum ML-KEM, ML-DSA and X-Wing"
+
+[[package]]
+ecosystem = "go"
+name = "filippo.io/mlkem768"
+signal = "pq"
+algorithms = ["ML-KEM-768"]
+note = "offers post-quantum ML-KEM-768"
+
+[[package]]
+ecosystem = "go"
+name = "github.com/open-quantum-safe/liboqs-go"
+signal = "pq"
+algorithms = ["ML-KEM-768", "ML-DSA-65"]
+note = "offers post-quantum algorithms from liboqs"
+
+# ------------------------------------------------------------------------------------- Maven
+[[package]]
+ecosystem = "maven"
+name = "org.bouncycastle:bcprov-*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH", "DSA"]
+note = "offers RSA, DSA and elliptic-curve algorithms (recent versions also ML-KEM and ML-DSA)"
+remediation = ["code.java.named_groups"]
+
+[[package]]
+ecosystem = "maven"
+name = "org.bouncycastle:bcpkix-*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "creates RSA and ECDSA certificates and signatures"
+remediation = ["cert.no_public_pq_yet"]
+
+[[package]]
+ecosystem = "maven"
+name = "org.bouncycastle:bcpg-*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "uses OpenPGP keys (RSA or elliptic curves)"
+
+[[package]]
+ecosystem = "maven"
+name = "org.bouncycastle:bctls-*"
+signal = "qv"
+algorithms = ["ECDH", "RSA"]
+note = "implements TLS with classical key exchange unless configured otherwise"
+remediation = ["code.java.named_groups"]
+
+[[package]]
+ecosystem = "maven"
+name = "io.jsonwebtoken:jjwt*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "maven"
+name = "com.auth0:java-jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "maven"
+name = "com.nimbusds:nimbus-jose-jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs and encrypts tokens with RSA, elliptic-curve and EdDSA keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "maven"
+name = "org.bitbucket.b_c:jose4j"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "maven"
+name = "com.jcraft:jsch"
+signal = "qv"
+algorithms = ["RSA", "DSA", "ECDH"]
+note = "implements SSH with classical key exchange (and is unmaintained)"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "maven"
+name = "com.github.mwiede:jsch"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "implements SSH with classical key exchange by default"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "maven"
+name = "org.apache.sshd:sshd-*"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "implements SSH with classical key exchange by default"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "maven"
+name = "com.hierynomus:sshj"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "implements SSH with classical key exchange by default"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "maven"
+name = "org.web3j:crypto"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "maven"
+name = "com.google.crypto.tink:tink*"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH", "RSA"]
+note = "offers ECDSA, ECIES and RSA primitives"
+
+# ------------------------------------------------------------------------------------- RubyGems
+[[package]]
+ecosystem = "rubygems"
+name = "jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "rubygems"
+name = "json-jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "rubygems"
+name = "net-ssh"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "implements SSH with classical key exchange"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "rubygems"
+name = "ed25519"
+signal = "qv"
+algorithms = ["Ed25519"]
+note = "offers Ed25519 signatures"
+
+[[package]]
+ecosystem = "rubygems"
+name = "x25519"
+signal = "qv"
+algorithms = ["X25519"]
+note = "offers X25519 key exchange"
+
+[[package]]
+ecosystem = "rubygems"
+name = "rbnacl"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "rubygems"
+name = "ecdsa"
+signal = "qv"
+algorithms = ["ECDSA"]
+note = "offers ECDSA signatures"
+
+[[package]]
+ecosystem = "rubygems"
+name = "eth"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+# ------------------------------------------------------------------------------------- Composer
+[[package]]
+ecosystem = "composer"
+name = "firebase/php-jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs tokens with RSA, ECDSA or EdDSA"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "composer"
+name = "lcobucci/jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs tokens with RSA, ECDSA or EdDSA"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "composer"
+name = "web-token/jwt-framework"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "composer"
+name = "phpseclib/phpseclib"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "DSA", "DH"]
+note = "offers RSA, DSA, DH and elliptic-curve algorithms"
+
+[[package]]
+ecosystem = "composer"
+name = "paragonie/sodium_compat"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "composer"
+name = "simplito/elliptic-php"
+signal = "qv"
+algorithms = ["ECDSA", "secp256k1"]
+note = "offers elliptic-curve signatures"
+
+[[package]]
+ecosystem = "composer"
+name = "mdanter/ecc"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers elliptic-curve signatures and key agreement"
+
+[[package]]
+ecosystem = "composer"
+name = "paragonie/ecc"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers elliptic-curve signatures and key agreement"
+
+# ------------------------------------------------------------------------------------- Cargo
+[[package]]
+ecosystem = "cargo"
+name = "rsa"
+signal = "qv"
+algorithms = ["RSA"]
+note = "offers RSA encryption and signatures (see RUSTSEC-2023-0071, a timing side channel)"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "cargo"
+name = "p256"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers P-256 ECDSA and ECDH"
+
+[[package]]
+ecosystem = "cargo"
+name = "p384"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers P-384 ECDSA and ECDH"
+
+[[package]]
+ecosystem = "cargo"
+name = "p521"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH"]
+note = "offers P-521 ECDSA and ECDH"
+
+[[package]]
+ecosystem = "cargo"
+name = "k256"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "cargo"
+name = "ecdsa"
+signal = "qv"
+algorithms = ["ECDSA"]
+note = "offers ECDSA signatures"
+
+[[package]]
+ecosystem = "cargo"
+name = "ed25519-dalek"
+signal = "qv"
+algorithms = ["Ed25519"]
+note = "offers Ed25519 signatures"
+
+[[package]]
+ecosystem = "cargo"
+name = "x25519-dalek"
+signal = "qv"
+algorithms = ["X25519"]
+note = "offers X25519 key exchange"
+remediation = ["code.kex_to_mlkem"]
+
+[[package]]
+ecosystem = "cargo"
+name = "curve25519-dalek"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers Curve25519 arithmetic for X25519 and Ed25519"
+
+[[package]]
+ecosystem = "cargo"
+name = "ring"
+signal = "qv"
+algorithms = ["ECDH", "X25519", "RSA", "ECDSA", "Ed25519"]
+note = "offers classical key agreement and signatures"
+remediation = ["code.rust.rustls_pq"]
+
+[[package]]
+ecosystem = "cargo"
+name = "openssl"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "wraps OpenSSL RSA and elliptic-curve algorithms"
+
+[[package]]
+ecosystem = "cargo"
+name = "jsonwebtoken"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "signs tokens with RSA, ECDSA or EdDSA"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "cargo"
+name = "josekit"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "cargo"
+name = "secp256k1"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "cargo"
+name = "ssh-key"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "Ed25519"]
+note = "handles classical SSH keys"
+
+[[package]]
+ecosystem = "cargo"
+name = "russh"
+signal = "qv"
+algorithms = ["X25519", "Ed25519", "RSA"]
+note = "implements SSH with classical key exchange by default"
+remediation = ["openssh.pq_kex"]
+
+[[package]]
+ecosystem = "cargo"
+name = "md5"
+signal = "weak"
+algorithms = ["MD5"]
+note = "computes MD5 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "cargo"
+name = "md-5"
+signal = "weak"
+algorithms = ["MD5"]
+note = "computes MD5 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "cargo"
+name = "sha1"
+signal = "weak"
+algorithms = ["SHA-1"]
+note = "computes SHA-1 hashes, which are broken for security use"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "cargo"
+name = "des"
+signal = "weak"
+algorithms = ["DES", "3DES"]
+note = "implements DES and Triple DES, which are broken"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "cargo"
+name = "rc4"
+signal = "weak"
+algorithms = ["RC4"]
+note = "implements RC4, which is broken"
+remediation = ["code.replace_weak_primitive"]
+
+[[package]]
+ecosystem = "cargo"
+name = "ml-kem"
+signal = "pq"
+algorithms = ["ML-KEM-768"]
+note = "offers post-quantum ML-KEM (FIPS 203)"
+
+[[package]]
+ecosystem = "cargo"
+name = "ml-dsa"
+signal = "pq"
+algorithms = ["ML-DSA-65"]
+note = "offers post-quantum ML-DSA (FIPS 204)"
+
+[[package]]
+ecosystem = "cargo"
+name = "slh-dsa"
+signal = "pq"
+algorithms = ["SLH-DSA"]
+note = "offers post-quantum SLH-DSA (FIPS 205)"
+
+[[package]]
+ecosystem = "cargo"
+name = "oqs"
+signal = "pq"
+algorithms = ["ML-KEM-768", "ML-DSA-65"]
+note = "offers post-quantum algorithms from liboqs"
+
+[[package]]
+ecosystem = "cargo"
+name = "pqcrypto*"
+signal = "pq"
+algorithms = ["ML-KEM-768"]
+note = "offers post-quantum algorithms (check that it uses the FIPS ML-KEM / ML-DSA names)"
+
+[[package]]
+ecosystem = "cargo"
+name = "aws-lc-rs"
+signal = "pq"
+algorithms = ["ML-KEM-768", "X25519MLKEM768"]
+note = "offers ML-KEM and hybrid X25519MLKEM768 key exchange"
+remediation = ["code.rust.rustls_pq"]
+
+# ------------------------------------------------------------------------------------- CocoaPods / SwiftPM
+[[package]]
+ecosystem = "cocoapods"
+name = "swiftyrsa"
+signal = "qv"
+algorithms = ["RSA"]
+note = "offers RSA encryption and signatures"
+remediation = ["code.swift.cryptokit_pq"]
+
+[[package]]
+ecosystem = "cocoapods"
+name = "cryptoswift"
+signal = "weak"
+algorithms = ["MD5", "SHA-1", "RSA"]
+note = "includes MD5, SHA-1 and other legacy primitives alongside modern ones"
+remediation = ["code.swift.cryptokit_pq"]
+
+[[package]]
+ecosystem = "cocoapods"
+name = "joseswift"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "cocoapods"
+name = "web3swift"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "cocoapods"
+name = "openssl-universal"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "bundles OpenSSL (check that it is 3.5 or newer for hybrid post-quantum TLS)"
+remediation = ["openssl.upgrade_35"]
+
+[[package]]
+ecosystem = "cocoapods"
+name = "tweetnacl"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "swiftpm"
+name = "swiftyrsa"
+signal = "qv"
+algorithms = ["RSA"]
+note = "offers RSA encryption and signatures"
+remediation = ["code.swift.cryptokit_pq"]
+
+[[package]]
+ecosystem = "swiftpm"
+name = "cryptoswift"
+signal = "weak"
+algorithms = ["MD5", "SHA-1", "RSA"]
+note = "includes MD5, SHA-1 and other legacy primitives alongside modern ones"
+remediation = ["code.swift.cryptokit_pq"]
+
+[[package]]
+ecosystem = "swiftpm"
+name = "joseswift"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "swiftpm"
+name = "swift-sodium"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "swiftpm"
+name = "secp256k1.swift"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "offers secp256k1 signatures (blockchain curve)"
+
+[[package]]
+ecosystem = "swiftpm"
+name = "swift-crypto"
+signal = "qv"
+algorithms = ["ECDSA", "ECDH", "X25519", "Ed25519"]
+note = "offers the CryptoKit API on Linux (P-256, Curve25519; new versions add ML-KEM)"
+remediation = ["code.swift.cryptokit_pq"]
+
+# ------------------------------------------------------------------------------------- NuGet
+[[package]]
+ecosystem = "nuget"
+name = "bouncycastle.cryptography"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "offers RSA and elliptic-curve algorithms (recent versions also ML-KEM and ML-DSA)"
+remediation = ["code.dotnet.pq"]
+
+[[package]]
+ecosystem = "nuget"
+name = "portable.bouncycastle"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "offers RSA and elliptic-curve algorithms (and is no longer maintained)"
+remediation = ["code.dotnet.pq"]
+
+[[package]]
+ecosystem = "nuget"
+name = "system.identitymodel.tokens.jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "nuget"
+name = "microsoft.identitymodel.tokens"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs tokens with RSA or elliptic-curve algorithms"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "nuget"
+name = "jose-jwt"
+signal = "qv"
+algorithms = ["RSA", "ECDSA"]
+note = "signs and encrypts tokens with RSA and elliptic-curve keys"
+remediation = ["code.jwt.alg_agility"]
+
+[[package]]
+ecosystem = "nuget"
+name = "nethereum.signer"
+signal = "qv"
+algorithms = ["secp256k1"]
+note = "signs Ethereum transactions with secp256k1"
+
+[[package]]
+ecosystem = "nuget"
+name = "nsec.cryptography"
+signal = "qv"
+algorithms = ["X25519", "Ed25519"]
+note = "offers X25519 key exchange and Ed25519 signatures"
+
+[[package]]
+ecosystem = "nuget"
+name = "ssh.net"
+signal = "qv"
+algorithms = ["RSA", "ECDSA", "ECDH"]
+note = "implements SSH with classical key exchange by default"
+remediation = ["openssh.pq_kex"]

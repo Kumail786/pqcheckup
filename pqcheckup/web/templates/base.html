@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Post-Quantum Checkup: post-quantum readiness check{% endblock %}</title>
+<meta name="description" content="Free check: does your website already use post-quantum key exchange? Get an A–F grade, the exact fix for your platform and the deadlines that apply to you.">
+{% block robots %}{% endblock %}
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/" aria-label="Post-Quantum Checkup home">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+        <path d="M16 2.5 4.5 6.8v8.6c0 7.1 4.8 12.4 11.5 14.1 6.7-1.7 11.5-7 11.5-14.1V6.8L16 2.5Z" fill="currentColor"/>
+        <circle cx="11.5" cy="12" r="1.6" fill="#fff"/><circle cx="16" cy="12" r="1.6" fill="#fff"/><circle cx="20.5" cy="12" r="1.6" fill="#fff"/>
+        <circle cx="11.5" cy="16.5" r="1.6" fill="#fff"/><circle cx="16" cy="16.5" r="1.6" fill="#fff" opacity=".55"/><circle cx="20.5" cy="16.5" r="1.6" fill="#fff"/>
+        <circle cx="16" cy="21" r="1.6" fill="#fff"/>
+      </svg>
+      <span>Post-Quantum Checkup</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Check a website</a>
+      <a href="/code"{% if path == "/code" %} aria-current="page"{% endif %}>Check code</a>
+      <a href="/about"{% if path == "/about" %} aria-current="page"{% endif %}>How it works</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/about">How it works</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/opt-out">Opt out of scanning</a>
+      <a href="/.well-known/security.txt">Security contact</a>
+    </nav>
+    <p class="fine">Post-Quantum Checkup {{ site.version }}. Open-source engine (Apache-2.0). No trackers and no third-party scripts; the only cookie protects our forms.</p>
+  </div>
+</footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

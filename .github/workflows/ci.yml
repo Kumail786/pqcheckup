@@ -1,0 +1,197 @@
+# Post-Quantum Checkup CI (IMPLEMENTATION_PLAN.md §8.7).
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, Monday 04:17 UTC (network job only)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  FORCE_COLOR: "0"
+
+jobs:
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+      - run: python -m pip install -e ".[web,dev]"
+      # Default addopts deselect `network`; `openssl` tests skip (runner OpenSSL < 3.5).
+      - run: python -m pytest
+
+  tls-integration:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: debian:trixie   # ships OpenSSL 3.5 (X25519MLKEM768 in s_server)
+    env:
+      PQCHECKUP_REQUIRE_OPENSSL: "1"
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-venv openssl ca-certificates git
+          openssl version
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create venv and install
+        run: |
+          python3 -m venv /opt/venv
+          /opt/venv/bin/python -m pip install -e ".[web,dev]"
+      - name: Engine against openssl s_server
+        run: /opt/venv/bin/python -m pytest -m openssl tests/net
+      - name: Web end to end (real engine, local s_server, real zip checks)
+        run: /opt/venv/bin/python -m pytest -m "integration and not network" tests/web
+
+  action-selftest:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: pqcheckup
+        uses: ./
+        with:
+          path: tests/fixtures/code/python
+          fail-on: none
+          out: build/action-out
+      - name: Check outputs
+        env:
+          SARIF: ${{ steps.pqcheckup.outputs.sarif }}
+          GRADE: ${{ steps.pqcheckup.outputs.grade }}
+        run: |
+          set -eu
+          echo "sarif=$SARIF grade=$GRADE"
+          test -n "$SARIF" && test -s "$SARIF"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["version"]=="2.1.0", d.get("version")' "$SARIF"
+          case "$GRADE" in A|B|C|D|F|"?") ;; *) echo "unexpected grade: $GRADE"; exit 1 ;; esac
+          test -s build/action-out/pqcheckup-report.json
+          test -s build/action-out/pqcheckup-summary.md
+
+  docker-smoke:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t pqcheckup:ci .
+      - name: Run and probe /healthz
+        run: |
+          set -eu
+          docker run -d --name pqcheckup -p 8080:8080 -e PQCHECKUP_ENV=development pqcheckup:ci
+          # Docker's port proxy accepts and then resets connections until the app listens,
+          # so retry on every error, not only "connection refused".
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
+            http://localhost:8080/healthz
+          curl --fail --silent --show-error -D - -o /dev/null http://localhost:8080/ \
+            | grep -i "^content-security-policy: default-src 'none'"
+          # The server (PID 1 after setpriv) runs as uid 10001 and owns the database.
+          docker exec pqcheckup stat -c '%u' /proc/1 | grep -qx 10001
+          docker exec pqcheckup stat -c '%u' /data/pqcheckup.db | grep -qx 10001
+      - name: Logs
+        if: always()
+        run: |
+          docker ps -a || true
+          docker logs pqcheckup || true
+      - name: Clean up
+        if: always()
+        run: docker rm -f pqcheckup || true
+
+  vm-compose-smoke:
+    # deploy/vm: the app behind Caddy with production settings, as on the free server.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PQCHECKUP_ENV_FILE: /tmp/pqcheckup.env
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start app + Caddy
+        run: |
+          set -eu
+          {
+            echo "PQCHECKUP_SITE_ADDRESS=http://localhost"
+            echo "PQCHECKUP_PUBLIC_URL=https://pqcheckup.example"
+            echo "PQCHECKUP_SECRET_KEY=$(openssl rand -hex 32)"
+            echo "PQCHECKUP_CONTACT_EMAIL=security@pqcheckup.example"
+          } > "$PQCHECKUP_ENV_FILE"
+          docker compose --env-file "$PQCHECKUP_ENV_FILE" -f deploy/vm/compose.yaml \
+            up -d --build --wait --wait-timeout 180
+      - name: Probe through Caddy
+        run: |
+          set -eu
+          dc() { docker compose --env-file "$PQCHECKUP_ENV_FILE" -f deploy/vm/compose.yaml "$@"; }
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
+            http://localhost/healthz
+          headers=$(curl --fail --silent --show-error -D - -o /dev/null http://localhost/)
+          echo "$headers" | grep -i "^content-security-policy: default-src 'none'"
+          echo "$headers" | grep -i "^strict-transport-security:"
+          # Production settings are in force and the app trusts Caddy's forwarded header.
+          dc exec -T app python -c "from pqcheckup.web.config import Settings; s = Settings.from_env(); assert s.is_production and s.trust_proxy == 'local', s"
+          # The server runs unprivileged and owns its database.
+          dc exec -T app stat -c '%u' /proc/1 | grep -qx 10001
+          dc exec -T app stat -c '%u' /data/pqcheckup.db | grep -qx 10001
+      - name: Logs
+        if: always()
+        run: docker compose --env-file "$PQCHECKUP_ENV_FILE" -f deploy/vm/compose.yaml logs || true
+      - name: Clean up
+        if: always()
+        run: docker compose --env-file "$PQCHECKUP_ENV_FILE" -f deploy/vm/compose.yaml down -v || true
+
+  network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[web,dev]"
+      - run: python -m pytest -m network

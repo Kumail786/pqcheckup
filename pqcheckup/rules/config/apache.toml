@@ -1,0 +1,52 @@
+# Apache httpd mod_ssl config rules. Written from the mod_ssl documentation.
+schema_version = 1
+
+[[rule]]
+id = "CFG-APACHE-GROUPS-NO-PQ"
+kind = "config"
+config_types = ["apache"]
+title = "Apache sets classical-only TLS groups"
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "X25519"
+directive = "SSLOpenSSLConfCmd"
+arg0 = ["Groups", "Curves"]
+check = "list_lacks_all"
+split = '[:/,\s]{1,5}'
+strip_chars = "?*"
+tokens = ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "DEFAULT"]
+message = "This SSLOpenSSLConfCmd line replaces OpenSSL's default groups and removes hybrid post-quantum key exchange. Delete it, or put X25519MLKEM768 first."
+remediation = ["apache.hybrid", "openssl.upgrade_35"]
+references = ["https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslopensslconfcmd"]
+
+[[rule]]
+id = "CFG-APACHE-LEGACY-PROTOCOL"
+kind = "config"
+config_types = ["apache"]
+title = "Apache enables legacy TLS/SSL versions"
+category = "WEAK"
+severity = "high"
+confidence = "high"
+algorithm = "TLS1.0"
+directive = "SSLProtocol"
+check = "value_matches"
+pattern = ['(?i)(?:^|\s)\+?(?:SSLv2|SSLv3|TLSv1|TLSv1\.1)(?:\s|$)', '(?i)^\s{0,5}\+?all(?:\s{1,5}-SSLv[23]){0,2}\s{0,5}$']
+message = "This server still accepts TLS 1.0/1.1 or SSL, which have known attacks. Use `SSLProtocol -all +TLSv1.2 +TLSv1.3` (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+references = ["https://httpd.apache.org/docs/2.4/mod/mod_ssl.html#sslprotocol"]
+
+[[rule]]
+id = "CFG-APACHE-WEAK-CIPHERS"
+kind = "config"
+config_types = ["apache"]
+title = "Apache allows broken cipher suites"
+category = "WEAK"
+severity = "high"
+confidence = "medium"
+algorithm = "3DES"
+directive = "SSLCipherSuite"
+check = "value_matches"
+pattern = ['(?i)(?:^|[:\s,])(?![!-])[A-Z0-9+_-]{0,60}?(?:RC4|DES-CBC3|DES-CBC|3DES|EXPORT|EXP-|eNULL|aNULL|-MD5\b)']
+message = "The cipher list enables RC4, 3DES, NULL or export ciphers, which are broken today. Remove them."
+remediation = ["tls.disable_legacy_versions"]

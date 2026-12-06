@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Opt out of Post-Quantum Checkup scans · Post-Quantum Checkup{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Opt out of scanning</h1>
+  <p class="lede">Own a domain and do not want Post-Quantum Checkup to check it? Prove you control it, and we block it and every subdomain for {{ block_years }} years. We also delete the results we hold for it.</p>
+</section>
+
+{% if error %}
+<div class="alert alert-error" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if step == "done" %}
+<section class="card thanks">
+  <h2>Done: {{ domain }} is opted out</h2>
+  <p>We will not check {{ domain }} or its subdomains for {{ block_years }} years. We deleted {{ deleted }} stored result{{ "" if deleted == 1 else "s" }}.</p>
+  <p>You can now remove the file from your website.</p>
+</section>
+{% elif step == "token" %}
+<section class="card">
+  <h2>Step 2: publish this line on {{ domain }}</h2>
+  <p>Create this file on your website:</p>
+  <div class="copy-row">
+    <input id="optout-url" type="text" readonly value="{{ file_url }}" aria-label="File address">
+    <button type="button" class="btn" data-copy-target="optout-url" hidden>Copy</button>
+  </div>
+  <p>Put exactly this line in it:</p>
+  <div class="copy-row">
+    <input id="optout-line" type="text" readonly value="{{ line }}" aria-label="Line to publish">
+    <button type="button" class="btn" data-copy-target="optout-line" hidden>Copy</button>
+  </div>
+  <p class="hint">It must load over HTTPS with status 200 and no redirect. The code is valid for 48 hours.</p>
+  <form method="post" action="/opt-out/verify">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="domain" value="{{ domain }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button class="btn btn-primary" type="submit">I published it, verify now</button>
+  </form>
+</section>
+{% else %}
+<form class="card" method="post" action="/opt-out">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Step 1: your domain</h2>
+  <div class="field">
+    <label for="domain">Domain</label>
+    <input id="domain" name="domain" type="text" autocapitalize="none" spellcheck="false" maxlength="300" required placeholder="example.com" value="{{ domain }}">
+  </div>
+  <button class="btn btn-primary" type="submit">Get my verification code</button>
+</form>
+{% endif %}
+
+<section class="card explainer">
+  <h2>Other ways to reach us</h2>
+  <p>{% if site.contact_email %}Email <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}Use the contact in our <a href="/.well-known/security.txt">security.txt</a>{% endif %} from an address at your domain. We handle manual requests within one business day.</p>
+  <p class="muted">What we send is listed on <a href="/about">How it works</a>. Each check is a handful of ordinary handshakes, like a browser opening your site.</p>
+</section>
+{% endblock %}

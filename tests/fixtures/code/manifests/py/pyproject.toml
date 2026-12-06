@@ -1,0 +1,10 @@
+[project]
+name = "demo"
+version = "1.0"
+dependencies = ["cryptography>=47", "paramiko~=3.4"]
+
+[project.optional-dependencies]
+pq = ["liboqs-python==0.12.0"]
+
+[dependency-groups]
+dev = ["ecdsa>=0.19"]

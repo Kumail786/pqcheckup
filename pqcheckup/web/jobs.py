@@ -1,0 +1,618 @@
+"""Background scan jobs (IMPLEMENTATION_PLAN.md §8.3).
+
+``JobManager`` owns a ``ThreadPoolExecutor(PQCHECKUP_WORKERS)`` (started in the FastAPI lifespan, or
+lazily on first use), the queue cap, the 1-hour result cache with in-flight dedupe, the code-upload
+jobs and the cleanup thread. ``PQCHECKUP_SYNC_JOBS=1`` runs jobs inline (tests only).
+
+``ScannerPort`` is the frozen seam to the engine (``pqcheckup.ports``); :class:`EngineScanner` is
+the default implementation and resolves every engine function through its module at call time, so
+tests and the integration phase can patch them.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import secrets
+import shutil
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from pqcheckup import serialization
+from pqcheckup.code.sources import CodeSource
+from pqcheckup.constants import FRAMEWORKS
+from pqcheckup.errors import ArchiveRejected, BlockedAddress, InvalidTarget, ResolutionError
+from pqcheckup.models import (
+    CodeScanResult,
+    EndpointResult,
+    IpPolicy,
+    ProgressFn,
+    Report,
+    ScanOptions,
+    TargetSpec,
+)
+from pqcheckup.ports import ScannerPort
+from pqcheckup.web.config import Settings
+from pqcheckup.web.db import Database, ScanRow, iso_at
+from pqcheckup.web.isolation import ChildOutcome, run_code_scan, run_isolated, strip_snippets
+
+__all__ = [
+    "UPLOAD_PREFIX",
+    "Busy",
+    "EngineScanner",
+    "JobManager",
+    "ScannerPort",
+    "Submitted",
+    "new_scan_id",
+]
+
+log = logging.getLogger("pqcheckup.web.jobs")
+
+UPLOAD_PREFIX = "pqcheckup-up-"
+UPLOAD_MAX_AGE_S = 600.0
+OPTOUT_TOKEN_TTL_S = 48 * 3600.0
+PROGRESS_INTERVAL_S = 1.0
+CODE_DEADLINE_S = 120.0
+MAX_PROGRESS_LEN = 200
+
+MSG_BLOCKED = (
+    "This name points to a private or reserved address, so we did not scan it. "
+    "Post-Quantum Checkup only checks public websites."
+)
+MSG_UNRESOLVED = "We could not find that domain in DNS. Check the spelling and try again."
+MSG_TIMEOUT = "The scan took longer than {s} seconds, so we stopped it. Please try again later."
+MSG_INTERNAL = "Something went wrong while scanning. Please try again in a few minutes."
+MSG_BUSY = "Post-Quantum Checkup is busy right now. Please try again in a minute."
+MSG_CODE_TIMEOUT = (
+    "This upload took too long to check, so we stopped. "
+    "Try a smaller zip with just your source code and configs."
+)
+MSG_CODE_MEMORY = (
+    "This upload needed too much memory to check, so we stopped. "
+    "Try a smaller zip with just your source code and configs."
+)
+MSG_CODE_TOO_LARGE = (
+    "This upload produced too many results to show. "
+    "Try a smaller zip, or leave out tests and vendored folders."
+)
+MSG_INTERRUPTED = "interrupted, please rescan"
+
+
+def new_scan_id() -> str:
+    """128 random bits, URL-safe: 22 characters matching ``^[A-Za-z0-9_-]{22}$``."""
+    return secrets.token_urlsafe(16)
+
+
+class Busy(Exception):
+    """Queued + running jobs reached ``PQCHECKUP_MAX_QUEUE`` (HTTP 503)."""
+
+
+@dataclass(frozen=True)
+class Submitted:
+    scan_id: str
+    outcome: str  # "new" | "cache" | "inflight"
+
+
+class EngineScanner:
+    """Default :class:`ScannerPort`: delegates to the engine modules (A, B, C)."""
+
+    def scan_endpoint(
+        self, spec: TargetSpec, options: ScanOptions, progress: ProgressFn | None
+    ) -> EndpointResult:
+        from pqcheckup.net import scan as net_scan
+
+        return net_scan.scan_endpoint(spec, options, progress)
+
+    def scan_code(
+        self, source: CodeSource, options: ScanOptions, progress: ProgressFn | None
+    ) -> CodeScanResult:
+        from pqcheckup.code import engine as code_engine
+
+        return code_engine.scan_code(source, options, progress)
+
+    def build_report(
+        self,
+        endpoints: Sequence[EndpointResult],
+        code: CodeScanResult | None,
+        options: ScanOptions,
+        *,
+        scan_id: str,
+    ) -> Report:
+        from pqcheckup.risk import engine as risk_engine
+
+        return risk_engine.build_report(endpoints, code, options, scan_id=scan_id)
+
+
+class _ThrottledProgress:
+    """Progress callback writing to the DB at most once per ``interval`` seconds."""
+
+    def __init__(
+        self, db: Database, scan_id: str, clock: Callable[[], float], interval: float
+    ) -> None:
+        self._db = db
+        self._scan_id = scan_id
+        self._clock = clock
+        self._interval = interval
+        self._last = float("-inf")
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def __call__(self, message: str) -> None:
+        text = " ".join(str(message).split())[:MAX_PROGRESS_LEN]
+        with self._lock:
+            if self._closed:
+                return
+            now = self._clock()
+            if now - self._last < self._interval:
+                return
+            self._last = now
+        try:
+            self._db.set_progress(self._scan_id, text)
+        except Exception:  # progress must never break a scan
+            log.debug("progress write failed", exc_info=True)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+
+
+def _blocked_error(ep: EndpointResult) -> bool:
+    text = (ep.error or "").lower()
+    return text.startswith("blocked") or "private or reserved" in text
+
+
+def frameworks_label(frameworks: Sequence[str]) -> tuple[str, ...]:
+    """Validated framework tuple for ``ScanOptions`` (``("all",)`` when nothing chosen)."""
+    chosen = tuple(f for f in FRAMEWORKS if f in set(frameworks))
+    return chosen or ("all",)
+
+
+class JobManager:
+    """Runs endpoint and code scans; see the module docstring."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        db: Database,
+        scanner: ScannerPort,
+        *,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.settings = settings
+        self.db = db
+        self.scanner = scanner
+        self.clock = clock
+        self._executor: ThreadPoolExecutor | None = None
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._cleanup_thread: threading.Thread | None = None
+        self._active_uploads: set[str] = set()
+        self._started = False
+
+    def _event(self, event_type: str, ref: str) -> None:
+        """Usage counter; never allowed to break or strand a job."""
+        try:
+            self.db.add_event(event_type, ref, iso_at(self.clock()))
+        except Exception:
+            log.warning("could not record %s event", event_type, exc_info=True)
+
+    # ------------------------------------------------------------------ lifecycle
+    def start(self) -> None:
+        """Recover interrupted rows, sweep stale uploads, start workers and the cleanup thread."""
+        with self._lock:
+            if self._started:
+                return
+            self._started = True
+            self._stop.clear()
+        recovered = self.db.recover_interrupted(iso_at(self.clock()))
+        if recovered:
+            log.warning("marked %d interrupted scan(s) as errors", recovered)
+        self.sweep_uploads()
+        self._ensure_executor()
+        if self.settings.cleanup_interval_s > 0:
+            self._cleanup_thread = threading.Thread(
+                target=self._cleanup_loop, name="pqcheckup-cleanup", daemon=True
+            )
+            self._cleanup_thread.start()
+
+    def stop(self, wait: bool = True) -> None:
+        self._stop.set()
+        with self._lock:
+            executor, self._executor = self._executor, None
+            self._started = False
+        if executor is not None:
+            executor.shutdown(wait=wait, cancel_futures=not wait)
+        thread, self._cleanup_thread = self._cleanup_thread, None
+        if thread is not None and wait:
+            thread.join(timeout=5)
+
+    @property
+    def worker_count(self) -> int:
+        return 0 if self.settings.sync_jobs else self.settings.workers
+
+    def _ensure_executor(self) -> ThreadPoolExecutor | None:
+        if self.settings.sync_jobs:
+            return None
+        with self._lock:
+            if self._executor is None:
+                self._executor = ThreadPoolExecutor(
+                    max_workers=self.settings.workers, thread_name_prefix="pqcheckup-job"
+                )
+            return self._executor
+
+    def _dispatch(self, fn: Callable[..., None], *args: object) -> None:
+        executor = self._ensure_executor()
+        if executor is None:
+            fn(*args)
+        else:
+            executor.submit(fn, *args)
+
+    # ------------------------------------------------------------------ options
+    def endpoint_options(
+        self,
+        spec: TargetSpec,
+        *,
+        ssh: bool,
+        frameworks: Sequence[str],
+        shelf_life_years: float | None,
+    ) -> ScanOptions:
+        policy = IpPolicy.ANY if self.settings.allow_private_targets else IpPolicy.PUBLIC_ONLY
+        return ScanOptions(
+            tls_port=spec.port,
+            ssh=ssh,
+            ip_policy=policy,
+            user_agent=self.settings.user_agent,
+            include_snippets=False,
+            frameworks=frameworks_label(frameworks),
+            shelf_life_years=shelf_life_years,
+        )
+
+    def code_options(self) -> ScanOptions:
+        return ScanOptions(
+            ip_policy=IpPolicy.PUBLIC_ONLY,
+            user_agent=self.settings.user_agent,
+            include_snippets=False,
+            code_deadline_s=CODE_DEADLINE_S,
+        )
+
+    # ------------------------------------------------------------------ endpoint scans
+    def find_reusable(self, spec: TargetSpec, ssh: bool) -> tuple[str, ScanRow] | None:
+        """``("inflight", row)`` for a queued/running scan, ``("cache", row)`` for a recent one."""
+        target = f"{spec.host}:{spec.port}"
+        inflight = self.db.find_inflight(target, ssh)
+        if inflight is not None:
+            return "inflight", inflight
+        if self.settings.cache_ttl_s > 0:
+            since = iso_at(self.clock() - self.settings.cache_ttl_s)
+            cached = self.db.find_cached(target, ssh, since)
+            if cached is not None:
+                return "cache", cached
+        return None
+
+    def rebuild_from_cache(
+        self, source: ScanRow, options: ScanOptions, *, requester_hash: str
+    ) -> str:
+        """New result row whose report is rebuilt from ``source.raw_json`` with ``options``.
+
+        Pure computation: the network is never touched.
+        """
+        if source.raw_json is None:
+            raise ValueError("cached scan has no raw result")
+        scan_id = new_scan_id()
+        now = iso_at(self.clock())
+        self.db.create_scan(
+            scan_id=scan_id,
+            kind="endpoint",
+            target=source.target,
+            ssh=source.ssh,
+            options_json=serialization.dumps(options, indent=None),
+            requester_hash=requester_hash,
+            created_at=now,
+            state="running",
+        )
+        try:
+            ep = serialization.load_endpoint(source.raw_json)
+            report = self.scanner.build_report([ep], None, options, scan_id=scan_id)
+            self.db.finish_scan(
+                scan_id,
+                raw_json=source.raw_json,
+                report_json=serialization.dumps(report, indent=None),
+                grade=report.summary.overall_grade.value,
+                finished_at=iso_at(self.clock()),
+            )
+        except Exception:
+            log.exception("report rebuild failed for scan %s", scan_id)
+            self.db.fail_scan(scan_id, MSG_INTERNAL, iso_at(self.clock()))
+        self._event("scan_created", scan_id)
+        return scan_id
+
+    def submit_endpoint(
+        self, spec: TargetSpec, options: ScanOptions, *, ssh: bool, requester_hash: str
+    ) -> str:
+        """Queue a fresh endpoint scan. Raises :class:`Busy` when the queue is full."""
+        scan_id = new_scan_id()
+        now = iso_at(self.clock())
+        with self._lock, self.db.transaction() as conn:
+            if self.db.count_active(conn) >= self.settings.max_queue:
+                raise Busy(MSG_BUSY)
+            self.db.create_scan(
+                scan_id=scan_id,
+                kind="endpoint",
+                target=f"{spec.host}:{spec.port}",
+                ssh=ssh,
+                options_json=serialization.dumps(options, indent=None),
+                requester_hash=requester_hash,
+                created_at=now,
+                conn=conn,
+            )
+        self._event("scan_created", scan_id)
+        try:
+            self._dispatch(self._run_endpoint, scan_id, spec, options)
+        except RuntimeError:  # executor shut down
+            self.db.fail_scan(scan_id, MSG_BUSY, iso_at(self.clock()))
+            raise Busy(MSG_BUSY) from None
+        except BaseException:
+            self._fail_quietly(scan_id, MSG_INTERNAL)
+            raise
+        return scan_id
+
+    def _run_endpoint(self, scan_id: str, spec: TargetSpec, options: ScanOptions) -> None:
+        progress = _ThrottledProgress(self.db, scan_id, self.clock, PROGRESS_INTERVAL_S)
+        budget = self.settings.endpoint_hard_budget_s
+        try:
+            self.db.set_running(scan_id)
+            holder: dict[str, object] = {}
+
+            def work() -> None:
+                try:
+                    holder["result"] = self.scanner.scan_endpoint(spec, options, progress)
+                except BaseException as exc:
+                    holder["error"] = exc
+
+            worker = threading.Thread(
+                target=work, name=f"pqcheckup-scan-{scan_id[:6]}", daemon=True
+            )
+            worker.start()
+            worker.join(budget)
+            if worker.is_alive():
+                progress.close()
+                log.warning("scan %s exceeded the %.0f s hard budget", scan_id, budget)
+                self.db.fail_scan(scan_id, MSG_TIMEOUT.format(s=int(budget)), iso_at(self.clock()))
+                return
+            progress.close()
+            if "error" in holder:
+                raise holder["error"]  # type: ignore[misc]
+            ep = holder.get("result")
+            if not isinstance(ep, EndpointResult):
+                raise TypeError("scanner returned no EndpointResult")
+            if _blocked_error(ep):
+                self.db.fail_scan(scan_id, MSG_BLOCKED, iso_at(self.clock()))
+                return
+            report = self.scanner.build_report([ep], None, options, scan_id=scan_id)
+            self.db.finish_scan(
+                scan_id,
+                raw_json=serialization.dumps(ep, indent=None),
+                report_json=serialization.dumps(report, indent=None),
+                grade=report.summary.overall_grade.value,
+                finished_at=iso_at(self.clock()),
+            )
+            self._event("scan_done", scan_id)
+        except BlockedAddress:
+            self.db.fail_scan(scan_id, MSG_BLOCKED, iso_at(self.clock()))
+        except (ResolutionError, InvalidTarget):
+            self.db.fail_scan(scan_id, MSG_UNRESOLVED, iso_at(self.clock()))
+        except Exception:
+            log.exception("endpoint scan %s failed", scan_id)
+            self.db.fail_scan(scan_id, MSG_INTERNAL, iso_at(self.clock()))
+
+    # ------------------------------------------------------------------ code scans
+    def new_upload_dir(self) -> Path:
+        """``mkdtemp(prefix="pqcheckup-up-", dir=TMP)``: mode 0700, registered as active."""
+        Path(self.settings.tmp_dir).mkdir(parents=True, exist_ok=True)
+        path = Path(tempfile.mkdtemp(prefix=UPLOAD_PREFIX, dir=self.settings.tmp_dir))
+        os.chmod(path, 0o700)
+        with self._lock:
+            self._active_uploads.add(str(path))
+        return path
+
+    def discard_upload_dir(self, path: Path) -> None:
+        shutil.rmtree(path, ignore_errors=True)
+        with self._lock:
+            self._active_uploads.discard(str(path))
+
+    def _fail_quietly(self, scan_id: str, message: str) -> None:
+        try:
+            self.db.fail_scan(scan_id, message, iso_at(self.clock()))
+        except Exception:
+            log.exception("could not mark scan %s as failed", scan_id)
+
+    def submit_code(
+        self, upload_dir: Path, zip_path: Path, *, label: str, requester_hash: str
+    ) -> str:
+        """Queue a code scan of ``zip_path``. ``upload_dir`` is always removed afterwards.
+
+        Once called, this method owns ``upload_dir``: on any failure it is removed (and dropped
+        from the active set) and a created row is marked failed, so nothing leaks or stays queued.
+        """
+        options = self.code_options()
+        scan_id = new_scan_id()
+        now = iso_at(self.clock())
+        created = False
+        try:
+            with self._lock, self.db.transaction() as conn:
+                if self.db.count_active(conn) >= self.settings.max_queue:
+                    raise Busy(MSG_BUSY)
+                self.db.create_scan(
+                    scan_id=scan_id,
+                    kind="code",
+                    target=label,
+                    ssh=False,
+                    options_json=serialization.dumps(options, indent=None),
+                    requester_hash=requester_hash,
+                    created_at=now,
+                    conn=conn,
+                )
+            created = True
+            self._event("code_scan_created", scan_id)
+            self._dispatch(self._run_code, scan_id, upload_dir, zip_path, label, options)
+        except Busy:
+            self.discard_upload_dir(upload_dir)
+            raise
+        except RuntimeError:  # executor shut down
+            self.discard_upload_dir(upload_dir)
+            if created:
+                self._fail_quietly(scan_id, MSG_BUSY)
+            raise Busy(MSG_BUSY) from None
+        except BaseException:
+            self.discard_upload_dir(upload_dir)
+            if created:
+                self._fail_quietly(scan_id, MSG_INTERNAL)
+            raise
+        return scan_id
+
+    def _code_report(
+        self, scan_id: str, zip_path: Path, label: str, options: ScanOptions, progress: ProgressFn
+    ) -> Report | ChildOutcome:
+        """The report, or the child's failure. SYNC mode (tests) runs in-process."""
+        if self.settings.sync_jobs:
+            return run_code_scan(self.scanner, zip_path, label, options, scan_id, progress)
+        outcome = run_isolated(
+            self.scanner,
+            zip_path,
+            label,
+            options,
+            scan_id,
+            time_limit_s=self.settings.code_hard_limit_s,
+            memory_bytes=self.settings.code_memory_mb * 2**20,
+            progress=progress,
+            cancel=self._stop,
+        )
+        if outcome.kind != "ok":
+            return outcome
+        report = serialization.load_report(outcome.report_json)
+        strip_snippets(report)
+        return report
+
+    def _code_failure(self, scan_id: str, outcome: ChildOutcome) -> str:
+        if outcome.kind == "rejected":
+            return f"Archive rejected: {outcome.detail}"
+        if outcome.kind == "timeout":
+            log.warning(
+                "code scan %s killed at the %.0f s limit", scan_id, self.settings.code_hard_limit_s
+            )
+            return MSG_CODE_TIMEOUT
+        if outcome.kind == "memory":
+            log.warning("code scan %s ran out of memory", scan_id)
+            return MSG_CODE_MEMORY
+        if outcome.kind == "too_large":
+            log.warning("code scan %s result exceeded the size cap", scan_id)
+            return MSG_CODE_TOO_LARGE
+        if outcome.kind == "interrupted":
+            return MSG_INTERRUPTED
+        log.error("code scan %s failed in its worker process: %s", scan_id, outcome.detail)
+        return MSG_INTERNAL
+
+    def _run_code(
+        self, scan_id: str, upload_dir: Path, zip_path: Path, label: str, options: ScanOptions
+    ) -> None:
+        progress = _ThrottledProgress(self.db, scan_id, self.clock, PROGRESS_INTERVAL_S)
+        try:
+            self.db.set_running(scan_id)
+            report = self._code_report(scan_id, zip_path, label, options, progress)
+            progress.close()
+            if isinstance(report, ChildOutcome):
+                self.db.fail_scan(
+                    scan_id, self._code_failure(scan_id, report), iso_at(self.clock())
+                )
+                return
+            self.db.finish_scan(
+                scan_id,
+                raw_json=None,
+                report_json=serialization.dumps(report, indent=None),
+                grade=report.summary.overall_grade.value,
+                finished_at=iso_at(self.clock()),
+            )
+            self._event("scan_done", scan_id)
+        except ArchiveRejected as exc:
+            self._fail_quietly(scan_id, f"Archive rejected: {exc.reason}")
+        except MemoryError:
+            self._fail_quietly(scan_id, MSG_CODE_MEMORY)
+        except Exception:
+            log.exception("code scan %s failed", scan_id)
+            self._fail_quietly(scan_id, MSG_INTERNAL)
+        finally:
+            progress.close()
+            self.discard_upload_dir(upload_dir)
+
+    # ------------------------------------------------------------------ cleanup
+    def sweep_uploads(self, max_age_s: float = UPLOAD_MAX_AGE_S) -> int:
+        """Remove ``pqcheckup-up-*`` directories older than ``max_age_s`` that no job is using."""
+        root = Path(self.settings.tmp_dir)
+        if not root.is_dir():
+            return 0
+        removed = 0
+        cutoff = time.time() - max_age_s
+        with self._lock:
+            active = set(self._active_uploads)
+        with os.scandir(root) as entries:
+            for entry in entries:
+                if not entry.name.startswith(UPLOAD_PREFIX) or entry.path in active:
+                    continue
+                try:
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    if entry.stat(follow_symlinks=False).st_mtime > cutoff:
+                        continue
+                except OSError:
+                    continue
+                shutil.rmtree(entry.path, ignore_errors=True)
+                removed += 1
+        return removed
+
+    def cleanup_once(self) -> dict[str, int]:
+        """One retention pass (§8.3); also used by ``pqcheckup-admin purge``."""
+        now = self.clock()
+        s = self.settings
+        counts = {
+            "code_scans": self.db.delete_scans_before(
+                "code", iso_at(now - s.code_retention_hours * 3600)
+            ),
+            "endpoint_scans": self.db.delete_scans_before(
+                "endpoint", iso_at(now - s.result_retention_days * 86400)
+            ),
+            "rate_events": self.db.delete_rate_events_before(now - 86400),
+            "uploads": self.sweep_uploads(),
+            "optout_tokens": self.db.delete_optout_tokens_before(iso_at(now - OPTOUT_TOKEN_TTL_S)),
+            "blocklist_expired": self.db.delete_expired_blocklist(iso_at(now)),
+        }
+        return counts
+
+    def _cleanup_loop(self) -> None:
+        while not self._stop.wait(self.settings.cleanup_interval_s):
+            try:
+                counts = self.cleanup_once()
+                if any(counts.values()):
+                    log.info("cleanup: %s", counts)
+            except Exception:
+                log.exception("cleanup pass failed")
+
+    # ------------------------------------------------------------------ helpers for routes
+    def load_report(self, row: ScanRow) -> Report | None:
+        if row.report_json is None:
+            return None
+        return serialization.load_report(row.report_json)
+
+    def options_of(self, row: ScanRow) -> ScanOptions:
+        try:
+            data = json.loads(row.options_json)
+            if isinstance(data, dict):
+                return serialization.from_dict(ScanOptions, data)
+        except (TypeError, ValueError):
+            log.warning("scan %s has unreadable options", row.id)
+        return ScanOptions()

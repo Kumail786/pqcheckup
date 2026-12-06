@@ -1,0 +1,210 @@
+# Ruby rules (OpenSSL::PKey, OpenSSL::Cipher, Digest, OpenSSL::SSL, ruby-jwt, rbnacl).
+# Written from the Ruby OpenSSL and gem documentation.
+schema_version = 1
+
+[[rule]]
+id = "RB-RSA"
+title = "RSA key generation (OpenSSL::PKey::RSA)"
+languages = ["ruby"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["pkey::rsa"]
+patterns = ['\bOpenSSL::PKey::RSA\.(?:new|generate)\s{0,3}\(?\s{0,3}(?P<key_size>\d{3,5})\b', '''\bOpenSSL::PKey\.generate_key\s{0,3}\(\s{0,3}['"]RSA['"](?P<opts>[^)\n]{0,200})''']
+message = "RSA keys can be broken by a future quantum computer (Shor's algorithm). Plan a move to ML-KEM / ML-DSA."
+remediation = ["code.kex_to_mlkem", "code.rsa_min_size"]
+references = ["https://ruby.github.io/openssl/OpenSSL/PKey/RSA.html"]
+[[rule.extract]]
+name = "key_size2"
+type = "int"
+source = "opts"
+patterns = ['rsa_keygen_bits\W{1,6}(\d{3,5})']
+[[rule.when]]
+condition = "key_size < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+[[rule.when]]
+condition = "key_size2 < 2048"
+severity = "critical"
+category = "WEAK"
+message = "RSA-{key_size2} is too small to be safe even today. Use at least 2048 bits now, then plan the move to ML-KEM/ML-DSA."
+
+[[rule]]
+id = "RB-RSA-ENCRYPT"
+title = "RSA encryption (OpenSSL::PKey::RSA)"
+languages = ["ruby"]
+category = "QV-KEX"
+severity = "high"
+confidence = "medium"
+algorithm = "RSA"
+keywords = ["public_encrypt", "private_decrypt", "encrypt("]
+requires_any = ['\bOpenSSL::PKey::RSA\b']
+patterns = ['\.(?P<fn>public_encrypt|private_decrypt)\s{0,3}\(', '''\.(?P<fn>encrypt|decrypt)\s{0,3}\([^)\n]{0,100}rsa_padding_mode['"]?\s{0,3}(?:=>|:)\s{0,3}['"]?(?P<padding>oaep|pkcs1|none)''']
+message = "RSA encryption protects data that can be recorded today and decrypted later by a quantum computer (harvest now, decrypt later). Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem"]
+
+[[rule]]
+id = "RB-EC"
+title = "Elliptic-curve key generation (OpenSSL::PKey::EC)"
+languages = ["ruby"]
+category = "QV-UNK"
+severity = "medium"
+confidence = "high"
+algorithm = "ECDSA"
+keywords = ["pkey::ec", "generate_key"]
+patterns = ['''\bOpenSSL::PKey::EC\.(?:generate|new)\s{0,3}\(?\s{0,3}['"](?P<curve>[A-Za-z0-9-]{3,30})['"]''', '''\bOpenSSL::PKey\.generate_key\s{0,3}\(\s{0,3}['"](?P<kt>ED25519|X25519|ED448|X448)['"]''']
+message = "Elliptic-curve keys can be broken by a future quantum computer. Plan a move to ML-KEM (key exchange) or ML-DSA (signatures)."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "curve in ['secp256k1']"
+algorithm = "secp256k1"
+[[rule.when]]
+condition = "kt in ['ED25519', 'ED448']"
+category = "QV-SIG"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "kt in ['X25519', 'X448']"
+category = "QV-KEX"
+severity = "high"
+algorithm = "X25519"
+
+[[rule]]
+id = "RB-DSA-DH"
+title = "DSA or Diffie-Hellman (OpenSSL::PKey::DSA / DH)"
+languages = ["ruby"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "DH"
+keywords = ["pkey::dsa", "pkey::dh"]
+patterns = ['\bOpenSSL::PKey::(?P<kt>DSA|DH)\.(?:new|generate)\s{0,3}\(?\s{0,3}(?P<key_size>\d{3,5})?']
+message = "Diffie-Hellman key agreement protects data that can be recorded today and decrypted later by a quantum computer. Plan a move to ML-KEM."
+remediation = ["code.kex_to_mlkem"]
+[[rule.when]]
+condition = "key_size < 2048"
+category = "WEAK"
+severity = "critical"
+message = "{kt}-{key_size} is too small to be safe today. Use at least 2048 bits now, then plan the move to ML-KEM."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "kt in ['DSA']"
+category = "WEAK"
+severity = "critical"
+algorithm = "DSA"
+message = "DSA is deprecated and broken by quantum computers. Use ECDSA or Ed25519 now and plan a move to ML-DSA."
+remediation = ["code.replace_weak_primitive"]
+
+[[rule]]
+id = "RB-WEAK-HASH"
+title = "Weak hash (MD5/SHA-1)"
+languages = ["ruby"]
+category = "WEAK"
+severity = "medium"
+confidence = "medium"
+algorithm = "MD5"
+keywords = ["md5", "sha1"]
+patterns = ['\b(?:Digest|OpenSSL::Digest)::(?P<alg>MD5|SHA1)\.(?:new|digest|hexdigest|base64digest|file)\b', '''\bOpenSSL::Digest\.new\s{0,3}\(\s{0,3}['"](?P<alg>MD5|SHA1|md5|sha1)['"]''']
+message = "{alg} is broken for security use (collisions can be created). If this hash protects anything, use SHA256; for checksums and cache keys it is acceptable."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "alg in ['SHA1', 'sha1']"
+algorithm = "SHA-1"
+
+[[rule]]
+id = "RB-WEAK-CIPHER"
+title = "Broken cipher or ECB mode (OpenSSL::Cipher)"
+languages = ["ruby"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "DES"
+keywords = ["openssl::cipher"]
+patterns = ['''\bOpenSSL::Cipher(?:::Cipher)?\.new\s{0,3}\(\s{0,3}['"](?P<cipher>(?i:des[a-z0-9-]{0,20}|rc4[a-z0-9-]{0,10}|rc2[a-z0-9-]{0,10}|bf[a-z0-9-]{0,10}|aes-\d{3}-ecb))['"]''', '\bOpenSSL::Cipher::(?P<cipher>DES|RC4|RC2|BF)\.new\b']
+message = "The {cipher} cipher is broken or obsolete today. Use aes-256-gcm or ChaCha20-Poly1305."
+remediation = ["code.replace_weak_primitive"]
+[[rule.when]]
+condition = "cipher matches '(?i)^des-ede'"
+algorithm = "3DES"
+[[rule.when]]
+condition = "cipher matches '(?i)^rc4'"
+algorithm = "RC4"
+[[rule.when]]
+condition = "cipher matches '(?i)^rc2'"
+algorithm = "RC2"
+[[rule.when]]
+condition = "cipher matches '(?i)^bf'"
+algorithm = "Blowfish"
+severity = "high"
+[[rule.when]]
+condition = "cipher matches '(?i)ecb$'"
+algorithm = "AES-ECB"
+severity = "high"
+message = "ECB mode ({cipher}) leaks patterns in the encrypted data. Use aes-256-gcm."
+
+[[rule]]
+id = "RB-TLS-LEGACY"
+title = "Legacy TLS/SSL version enabled (OpenSSL::SSL)"
+languages = ["ruby"]
+category = "WEAK"
+severity = "critical"
+confidence = "high"
+algorithm = "TLS1.0"
+keywords = ["min_version", "ssl_version"]
+patterns = ['\bmin_version\s{0,3}=\s{0,3}(?:OpenSSL::SSL::)?(?P<proto>TLS1_VERSION|TLS1_1_VERSION|SSL3_VERSION)\b', '''\bmin_version\s{0,3}=\s{0,3}:(?P<proto>TLS1|TLS1_1|SSLv3)\b''', '''\bssl_version\s{0,3}(?:=|:|=>)\s{0,3}['":]{1,2}(?P<proto>TLSv1|TLSv1_1|SSLv3|SSLv23)\b''']
+message = "{proto} allows an obsolete protocol version with known attacks. Require TLS 1.2 or later (TLS 1.3 is needed for hybrid post-quantum key exchange)."
+remediation = ["tls.disable_legacy_versions"]
+[[rule.when]]
+condition = "proto matches '1_1'"
+algorithm = "TLS1.1"
+severity = "high"
+[[rule.when]]
+condition = "proto matches 'SSL'"
+algorithm = "SSLv3"
+
+[[rule]]
+id = "RB-TLS-GROUPS"
+title = "TLS key-exchange groups pinned (ecdh_curves / groups)"
+languages = ["ruby"]
+category = "QV-KEX"
+severity = "high"
+confidence = "high"
+algorithm = "ECDH"
+keywords = ["ecdh_curves", "groups="]
+patterns = ['''\.(?:ecdh_curves|groups)\s{0,3}=\s{0,3}['"](?P<groups>[A-Za-z0-9:_-]{1,200})['"]''']
+message = "This setting pins TLS key exchange to classical groups ({groups}), which removes hybrid post-quantum key exchange. Add X25519MLKEM768 (OpenSSL 3.5+) or remove the override."
+remediation = ["config.openssl_cnf_groups"]
+[[rule.when]]
+condition = "groups matches '(?i)mlkem'"
+category = "PQ"
+severity = "info"
+algorithm = "X25519MLKEM768"
+message = "The TLS group list includes a hybrid post-quantum group ({groups}). Good."
+remediation = []
+
+[[rule]]
+id = "RB-JWT"
+title = "JWT signed with an RSA or elliptic-curve algorithm (ruby-jwt)"
+languages = ["ruby"]
+category = "QV-SIG"
+severity = "medium"
+confidence = "high"
+algorithm = "RSA"
+keywords = ["jwt."]
+patterns = ['''\bJWT\.(?:encode|decode)\s{0,3}\([^)\n]{0,300}?['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256K|ES256|ES384|ES512|EdDSA|ED25519|none)['"]''', '''\bJWT\.(?:encode|decode)\s{0,3}\([^)\n]{0,300}?algorithms?\s{0,3}(?::|=>)\s{0,3}\[?\s{0,3}['"](?P<jwt_alg>RS256|RS384|RS512|PS256|PS384|PS512|ES256K|ES256|ES384|ES512|EdDSA|ED25519|none)['"]''']
+message = "{jwt_alg} tokens rely on classical signatures, which a future quantum computer can forge. Make the algorithm configurable so you can move to ML-DSA later."
+remediation = ["code.jwt.alg_agility"]
+[[rule.when]]
+condition = "jwt_alg matches '^ES'"
+algorithm = "ECDSA"
+[[rule.when]]
+condition = "jwt_alg in ['EdDSA', 'ED25519']"
+algorithm = "Ed25519"
+[[rule.when]]
+condition = "jwt_alg in ['none']"
+title = "JWT with the 'none' algorithm (no signature)"
+category = "WEAK"
+severity = "critical"
+algorithm = "JWT-none"
+message = "The 'none' algorithm means the token is not signed at all, so anyone can forge it. Require a real signature algorithm."

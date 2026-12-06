@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.host }}: post-quantum readiness result · Post-Quantum Checkup{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}
+{% if state in ("queued", "running") %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}
+{% if state == "done" %}<link rel="stylesheet" href="/static/report.css">{% endif %}
+{% endblock %}
+{% block content %}
+{% if state in ("queued", "running") %}
+<section class="card pending" data-status-url="/api/r/{{ row.id }}/status">
+  <div class="spinner" aria-hidden="true"></div>
+  <h1>Checking {{ spec.host }}…</h1>
+  <p id="progress-text" class="progress" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Starting…") }}</p>
+  <p class="muted">This usually takes about 30 seconds. The page updates by itself. <a href="/r/{{ row.id }}">Refresh</a></p>
+</section>
+{% elif state == "error" %}
+<section class="card">
+  <h1>We could not finish this check</h1>
+  <p>{{ row.error or "Something went wrong." }}</p>
+  <p><a class="btn btn-primary" href="/">Check a website</a></p>
+</section>
+{% else %}
+<section class="card result-hero">
+  <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="PQ Readiness Grade {{ view.grade }}">{{ view.grade }}</div>
+  <div class="result-summary">
+    <p class="eyebrow">PQ Readiness Grade · {{ spec.host }}{% if spec.port != 443 %}:{{ spec.port }}{% endif %}{% if row.ssh %} · SSH included{% endif %}</p>
+    <h1 class="verdict">{{ view.headline }}</h1>
+    {% if view.reasons %}
+    <ul class="reasons">
+      {% for reason in view.reasons %}<li>{{ reason }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">Checked {{ view.scanned_at }}. This is a readiness check, not a certification.</p>
+  </div>
+</section>
+
+<aside class="card cta">
+  <p><strong>Want a second pair of eyes?</strong> We check up to 10 of your hosts and your code, then walk your team through the fixes.</p>
+  <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit</a>
+</aside>
+
+{% if view.top_fix %}
+<section class="card top-fix">
+  <h2>Fix this first</h2>
+  <p class="fix-title">{{ view.top_fix.title }}</p>
+  <p class="meta">
+    {% if view.top_fix.effort %}<span class="tag">{{ view.top_fix.effort }}</span>{% endif %}
+    {% if view.top_fix.verification %}<span class="verification">{{ view.top_fix.verification }}</span>{% endif %}
+  </p>
+  <p><a href="#actions">See the steps in the report below</a></p>
+</section>
+{% endif %}
+
+<section class="card deadlines-box">
+  <h2>Deadlines that apply to you</h2>
+  <p class="muted">{% if view.frameworks %}Shown for: {{ view.frameworks|join(", ") }}.{% else %}Showing every framework we track.{% endif %}</p>
+  {% if view.deadlines %}
+  <ul class="deadline-list">
+    {% for d in view.deadlines %}
+    <li><strong>{{ d.title }}</strong><span class="when">{{ d.when }}{% if d.reported %} <span class="tag tag-muted">reported</span>{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if view.deadline_cta %}
+  <p class="cta-inline">Working towards “{{ view.deadline_cta.title }}”? <a href="/audit?scan={{ row.id }}">Get a full audit</a> with an evidence pack for your team.</p>
+  {% endif %}
+  <details class="situation">
+    <summary>Change your situation</summary>
+    <form method="post" action="/r/{{ row.id }}/situation">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="plain">
+        <legend>Which rules apply to you?</legend>
+        {% for s in situations %}
+        <label class="check"><input type="checkbox" name="situation" value="{{ s.key }}"{% if s.key in chosen_situations %} checked{% endif %}> <span><strong>{{ s.label }}</strong> <span class="muted">{{ s.hint }}</span></span></label>
+        {% endfor %}
+      </fieldset>
+      <div class="field">
+        <label for="shelf_life">How long must data sent to this site stay secret?</label>
+        <select id="shelf_life" name="shelf_life">
+          {% for key, label, _ in shelf_life %}
+          <option value="{{ key }}"{% if key == chosen_shelf %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit">Update deadlines</button>
+      <p class="hint">This re-uses this scan. Nothing is sent to the website again.</p>
+    </form>
+  </details>
+</section>
+
+<section class="card share">
+  <h2>Share this result</h2>
+  <p class="muted">Anyone with this link can see the result for {{ site.result_retention_days }} days. It is not listed or indexed anywhere.</p>
+  <div class="copy-row">
+    <input id="share-url" type="text" readonly value="{{ share_url }}" aria-label="Link to this result">
+    <button type="button" class="btn" data-copy-target="share-url" hidden>Copy link</button>
+  </div>
+  <label class="small muted" for="share-text">Suggested text</label>
+  <textarea id="share-text" readonly rows="2">We checked {{ spec.host }} for post-quantum readiness with Post-Quantum Checkup and got grade {{ view.grade }}. {{ share_url }}</textarea>
+  <button type="button" class="btn btn-small" data-copy-target="share-text" hidden>Copy text</button>
+</section>
+
+<section class="card downloads">
+  <h2>Downloads</h2>
+  <ul class="download-list">
+    <li><a href="/r/{{ row.id }}/report.html">Full report</a> <span class="muted">HTML, prints to PDF</span></li>
+    <li><a href="/r/{{ row.id }}/report.json">Raw data</a> <span class="muted">JSON</span></li>
+    <li><a href="/r/{{ row.id }}/cbom.json">Cryptographic inventory</a> <span class="muted">CycloneDX 1.6 CBOM</span></li>
+  </ul>
+  <p class="cta-inline">Need this inventory as evidence for PCI DSS 12.3.3 or SAMA? <a href="/audit?scan={{ row.id }}">Get a full audit</a>.</p>
+</section>
+
+<section class="report-body" aria-label="Full report">
+  {% if fragment %}
+  {{ fragment }}
+  {% else %}
+  <div class="card"><p>The detailed report cannot be shown right now. Please use the HTML download.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
