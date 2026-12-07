@@ -21,7 +21,10 @@ import sys
 import traceback
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
+
+if TYPE_CHECKING:
+    from pqcheckup.net.graph import ConnectionGraph
 
 from pqcheckup import constants
 from pqcheckup.errors import ArchiveRejected, InvalidTarget, PqcheckupError
@@ -140,6 +143,21 @@ def build_parser() -> argparse.ArgumentParser:
     code = sub.add_parser("code", help="scan a directory or .zip for cryptography")
     code.add_argument("path", metavar="PATH")
     _add_output_flags(code)
+
+    graph = sub.add_parser(
+        "graph", help="grade a site AND the external origins its home page loads"
+    )
+    graph.add_argument("domain", metavar="DOMAIN", help="host, host:port or URL")
+    graph.add_argument("--port", type=int, default=443, help="TLS port (default 443)")
+    graph.add_argument(
+        "--max-origins", type=int, default=12, metavar="N", help="most origins to grade (max 12)"
+    )
+    graph.add_argument(
+        "--public-only", action="store_true", help="refuse private and local addresses"
+    )
+    graph.add_argument(
+        "--timeout", type=float, default=6.0, metavar="S", help="per-probe timeout in seconds"
+    )
     return parser
 
 
@@ -284,8 +302,66 @@ def _err(message: str) -> None:
     sys.stderr.write(f"pqcheckup: error: {message}\n")
 
 
+def print_graph(graph: ConnectionGraph, stream: TextIO) -> None:
+    """Render a connection-graph scan: the site and each external origin it references."""
+    color = _use_color(stream)
+    nodes = graph.nodes
+    width = max((len(f"{n.host}:{n.port}") for n in nodes), default=0)
+    out = [
+        f"Post-Quantum Checkup {constants.VERSION}  "
+        f"connection graph for {graph.primary.host}"
+    ]
+    for n in nodes:
+        name = f"{n.host}:{n.port}".ljust(width)
+        tag = "3p " if n.third_party else "   "
+        if not n.reachable:
+            pq = "unreachable"
+        else:
+            pq = "post-quantum" if n.post_quantum else "classical only"
+        out.append(f"  {_grade(n.grade, color)}  {name}  {tag} {n.source:<10} {pq}")
+    not_pq = [n for n in graph.not_pq if n.third_party]
+    if not_pq:
+        out.append(
+            f"Weakest link: {_grade(graph.weakest_grade, color)}  "
+            f"({len(not_pq)} of {len(graph.origins)} external origins are not post-quantum)"
+        )
+    else:
+        out.append(
+            f"Weakest link: {_grade(graph.weakest_grade, color)}  "
+            f"({len(graph.origins)} external origins referenced)"
+        )
+    stream.write("\n".join(out) + "\n")
+    stream.flush()
+
+
+def _run_graph(args: argparse.Namespace) -> int:
+    from pqcheckup import api
+
+    if args.timeout <= 0:
+        raise UsageError("--timeout must be greater than 0")
+    if args.max_origins < 0:
+        raise UsageError("--max-origins must be 0 or more")
+    options = ScanOptions(
+        tls_port=_port(args.port, "--port"),
+        timeout_s=args.timeout,
+        ip_policy=IpPolicy.PUBLIC_ONLY if args.public_only else IpPolicy.ANY,
+        include_snippets=False,
+    )
+    graph = api.scan_connection_graph(
+        args.domain, options=options, max_origins=args.max_origins
+    )
+    print_graph(graph, sys.stdout)
+    if not any(n.reachable for n in graph.nodes):
+        _err("nothing could be scanned: every target was unreachable or blocked")
+        return EXIT_NOTHING_SCANNED
+    return EXIT_OK
+
+
 # --------------------------------------------------------------------------- main
 def _run(args: argparse.Namespace) -> int:
+    if args.command == "graph":
+        return _run_graph(args)
+
     from pqcheckup import api
 
     formats = _formats(args.format)
@@ -338,7 +414,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
         if args.command is None:
             parser.print_usage(sys.stderr)
-            _err("choose a command: scan or code")
+            _err("choose a command: scan, code or graph")
             return EXIT_USAGE
         return _run(args)
     except SystemExit as exc:  # --version / --help

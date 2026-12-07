@@ -12,7 +12,15 @@ from typing import TYPE_CHECKING, Any
 __version__ = "0.1.0"
 
 _API_NAMES = frozenset(
-    {"scan", "scan_endpoints", "scan_code_path", "build_report", "render", "write_outputs"}
+    {
+        "scan",
+        "scan_endpoints",
+        "scan_code_path",
+        "scan_connection_graph",
+        "build_report",
+        "render",
+        "write_outputs",
+    }
 )
 
 __all__ = [
@@ -21,6 +29,7 @@ __all__ = [
     "render",
     "scan",
     "scan_code_path",
+    "scan_connection_graph",
     "scan_endpoints",
     "write_outputs",
 ]
@@ -31,6 +40,7 @@ if TYPE_CHECKING:
         render,
         scan,
         scan_code_path,
+        scan_connection_graph,
         scan_endpoints,
         write_outputs,
     )

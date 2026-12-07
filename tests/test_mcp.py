@@ -91,6 +91,61 @@ def test_check_website_rejects_empty_domain() -> None:
         tools.check_website("   ")
 
 
+def _fake_graph() -> Any:
+    node = lambda host, grade, pq, tp, src, up=True: SimpleNamespace(  # noqa: E731
+        host=host, port=443, source=src, third_party=tp, grade=grade, post_quantum=pq, reachable=up
+    )
+    primary = node("example.com", "A", True, False, "page")
+    origins = [
+        node("fonts.googleapis.com", "A", True, True, "style"),
+        node("ads.tracker.net", "F", False, True, "script"),
+    ]
+    return SimpleNamespace(
+        primary=primary,
+        origins=origins,
+        weakest_grade="F",
+        not_pq=[origins[1]],
+    )
+
+
+def test_check_connections_shapes_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+
+    def fake_graph(domain: str, *, options: Any = None, max_origins: int = 12) -> Any:
+        captured["domain"] = domain
+        captured["options"] = options
+        captured["max_origins"] = max_origins
+        return _fake_graph()
+
+    monkeypatch.setattr(tools.api, "scan_connection_graph", fake_graph)
+    out = tools.check_connections("example.com", max_origins=5)
+
+    assert captured["domain"] == "example.com" and captured["max_origins"] == 5
+    assert captured["options"].ip_policy == IpPolicy.PUBLIC_ONLY  # safe default
+    assert out["weakest_grade"] == "F"
+    assert out["primary"]["grade"] == "A"
+    assert [o["host"] for o in out["third_parties"]] == ["fonts.googleapis.com", "ads.tracker.net"]
+    assert out["not_post_quantum"] == ["ads.tracker.net"]
+    assert "not post-quantum" in out["summary"]
+
+
+def test_check_connections_allow_private_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(
+        tools.api,
+        "scan_connection_graph",
+        lambda domain, *, options=None, max_origins=12: captured.update(options=options)
+        or _fake_graph(),
+    )
+    tools.check_connections("intranet.local", allow_private=True)
+    assert captured["options"].ip_policy == IpPolicy.ANY
+
+
+def test_check_connections_rejects_empty_domain() -> None:
+    with pytest.raises(ValueError, match="domain is required"):
+        tools.check_connections("")
+
+
 def test_check_code_shapes_output(patched: dict[str, Any]) -> None:
     out = tools.check_code("/repo")
     assert out["path"] == "/repo"

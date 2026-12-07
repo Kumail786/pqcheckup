@@ -65,6 +65,61 @@ def check_website(
     return {"target": domain.strip(), "hosted_checker": HOSTED_URL, **_summarize(report)}
 
 
+def _node(n: Any) -> dict[str, Any]:
+    return {
+        "host": n.host,
+        "port": n.port,
+        "source": n.source,
+        "third_party": n.third_party,
+        "grade": n.grade,
+        "post_quantum": n.post_quantum,
+        "reachable": n.reachable,
+    }
+
+
+def check_connections(
+    domain: str,
+    *,
+    max_origins: int = 12,
+    allow_private: bool = False,
+) -> dict[str, Any]:
+    """Check a site AND the external origins its home page loads (CDNs, fonts, analytics, APIs).
+
+    A site can be post-quantum on its own domain yet still pull in resources from other origins that
+    are not, which is the real risk surface. Returns the primary site's grade plus each referenced
+    origin's grade, the weakest link, and which origins are not post-quantum. Public hosts only
+    unless ``allow_private`` is set.
+    """
+    if not isinstance(domain, str) or not domain.strip():
+        raise ValueError("domain is required (for example 'example.com').")
+    policy = IpPolicy.ANY if allow_private else IpPolicy.PUBLIC_ONLY
+    options = ScanOptions(ip_policy=policy, include_snippets=False)
+    graph = api.scan_connection_graph(
+        domain.strip(), options=options, max_origins=max(0, int(max_origins))
+    )
+    not_pq = [n.host for n in graph.not_pq if n.third_party]
+    if not_pq:
+        summary = (
+            f"{graph.primary.host} grades {graph.primary.grade}, but "
+            f"{len(not_pq)} of {len(graph.origins)} external origins it loads are not "
+            f"post-quantum (weakest link: {graph.weakest_grade})."
+        )
+    else:
+        summary = (
+            f"{graph.primary.host} grades {graph.primary.grade}; "
+            f"{len(graph.origins)} external origins referenced, weakest link {graph.weakest_grade}."
+        )
+    return {
+        "target": domain.strip(),
+        "hosted_checker": HOSTED_URL,
+        "weakest_grade": graph.weakest_grade,
+        "summary": summary,
+        "primary": _node(graph.primary),
+        "third_parties": [_node(n) for n in graph.origins],
+        "not_post_quantum": not_pq,
+    }
+
+
 def check_code(path: str) -> dict[str, Any]:
     """Scan a local directory or ``.zip`` for quantum-vulnerable cryptography.
 

@@ -28,6 +28,7 @@ __all__ = [
     "render",
     "scan",
     "scan_code_path",
+    "scan_connection_graph",
     "scan_endpoints",
     "write_outputs",
 ]
@@ -61,6 +62,18 @@ def scan_endpoints(
     from pqcheckup.net import scan as net_scan
 
     return list(net_scan.scan_endpoints(list(targets), options, progress))
+
+
+def scan_connection_graph(
+    domain: str, *, options: ScanOptions = ScanOptions(), max_origins: int = 12
+):
+    """Scan ``domain`` and the external origins its home page references; grade the weakest link.
+
+    Returns a ``pqcheckup.net.graph.ConnectionGraph``. Delegates to ``pqcheckup.net.graph``.
+    """
+    from pqcheckup.net.graph import scan_connection_graph as _impl
+
+    return _impl(domain, options, max_origins=max_origins)
 
 
 def scan_code_path(

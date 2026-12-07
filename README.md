@@ -18,6 +18,9 @@ exactly what to change:
 - **SSH:** does the server offer `mlkem768x25519-sha256` / `sntrup761x25519-sha512`?
 - **Code:** quantum-vulnerable crypto in source, configs (nginx, Apache, HAProxy, ssh,
   openssl.cnf, Terraform), dependencies and committed keys.
+- **Connection graph:** a site can be post-quantum on its own domain yet still load scripts, fonts,
+  frames and APIs from other origins that are not. `pqcheckup graph example.com` grades those too
+  and flags the weakest link — the real connection surface, not just the front door.
 - **Outputs:** an A–F PQ Readiness Grade, fixes for the platform we detect, the deadlines that
   apply (NIST IR 8547, PCI DSS 12.3.3, SAMA and others), plus HTML, JSON, CycloneDX 1.6 CBOM,
   SARIF 2.1.0 and Markdown.
@@ -31,6 +34,7 @@ Needs Python 3.11 or newer. [pipx](https://pipx.pypa.io/) keeps the tool in its 
 pipx install git+https://github.com/Kumail786/pqcheckup
 pqcheckup scan example.com --ssh --format html,json,cbom,md --out ./pqcheckup-out
 pqcheckup code ./my-repo --format sarif,md --fail-on high
+pqcheckup graph example.com   # also grade the CDNs, fonts and APIs the page loads
 ```
 Only scan hosts you own or are authorized to test. The HTML report prints cleanly to PDF from a
 browser. To also run the web app locally, install the `web` extra:
@@ -48,8 +52,9 @@ pipx install 'pqcheckup[mcp] @ git+https://github.com/Kumail786/pqcheckup'   # a
 ```json
 { "mcpServers": { "pqcheckup": { "command": "pqcheckup-mcp" } } }
 ```
-Tools: `check_website` (TLS, opt-in SSH) and `check_code` (local repo/zip). Public hosts only by
-default. Details: `docs/mcp.md`.
+Tools: `check_website` (TLS, opt-in SSH), `check_connections` (the site plus the external origins
+its page loads — CDNs, fonts, analytics, APIs — graded, weakest link flagged) and `check_code`
+(local repo/zip). Public hosts only by default. Details: `docs/mcp.md`.
 
 ## Web app (dev)
 ```sh

@@ -8,8 +8,13 @@ pqcheckup scan [DOMAIN ...] [--ssh] [--port N] [--ssh-port N] [--code PATH] [--e
              [--quiet]
 pqcheckup code PATH [--exclude GLOB]... [--format ...] [--out DIR|-] [--fail-on ...]
              [--no-snippets] [--quiet]
+pqcheckup graph DOMAIN [--port N] [--max-origins N] [--public-only] [--timeout S]
 pqcheckup --version
 ```
+
+`graph` grades the site and the external origins its home page references (CDNs, fonts, analytics,
+frames, APIs), then reports the weakest link. It reads the origins the HTML declares and follows one
+same-site redirect; it does not run JavaScript. Terminal output only (no report files).
 
 `python -m pqcheckup` works the same way.
 
@@ -21,6 +26,7 @@ pqcheckup scan example.com --ssh --format html,cbom
 pqcheckup scan example.com --code . --fail-on high # CI gate
 pqcheckup code ./repo --format sarif --out -       # SARIF to stdout
 pqcheckup scan bank.example --frameworks sama,pci --shelf-life 10
+pqcheckup graph example.com --max-origins 8        # the site + the origins its page loads
 ```
 
 ## Flags

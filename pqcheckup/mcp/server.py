@@ -17,9 +17,10 @@ from pqcheckup.mcp import tools
 
 INSTRUCTIONS = (
     "Check whether websites, SSH servers and code are ready for post-quantum cryptography. "
-    "Use check_website for a domain and check_code for a local repository. Each returns an A-F "
-    "grade, a plain-language headline, the compliance deadlines that apply, and a full Markdown "
-    "report. Only check hosts the user owns or is authorized to test."
+    "Use check_website for a single domain, check_connections to also grade the external origins "
+    "a page loads (CDNs, fonts, analytics, APIs) and find the weakest link, and check_code for a "
+    "local repository. Each returns an A-F grade with plain-language detail. Only check hosts the "
+    "user owns or is authorized to test."
 )
 
 
@@ -56,6 +57,30 @@ def build_server() -> Any:
         """
         return tools.check_website(
             domain, port=port, include_ssh=include_ssh, allow_private=allow_private
+        )
+
+    @server.tool()
+    def check_connections(
+        domain: str,
+        max_origins: int = 12,
+        allow_private: bool = False,
+    ) -> dict[str, Any]:
+        """Check a site and the external origins its home page loads; grade the weakest link.
+
+        A site can be post-quantum on its own domain yet still pull in scripts, fonts, frames or
+        APIs from other origins that are not. This fetches the page, finds those origins and grades
+        each one.
+
+        Args:
+            domain: Hostname, host:port, or URL (for example "example.com").
+            max_origins: Most external origins to grade. Default 12.
+            allow_private: Permit private/internal addresses. Off by default for safety.
+
+        Returns the primary site's grade, each referenced origin's grade, the weakest link, and the
+        origins that are not post-quantum.
+        """
+        return tools.check_connections(
+            domain, max_origins=max_origins, allow_private=allow_private
         )
 
     @server.tool()

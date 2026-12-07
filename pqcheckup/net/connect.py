@@ -21,10 +21,14 @@ import warnings
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from types import TracebackType
+from typing import TYPE_CHECKING
 
 from pqcheckup.errors import BlockedAddress, PqcheckupError
 from pqcheckup.models import IpPolicy, ResolvedTarget, ScanOptions
 from pqcheckup.net.ipguard import forbidden_reason, parse_ip
+
+if TYPE_CHECKING:
+    from pqcheckup.net.httpget import HttpResponse
 
 __all__ = [
     "CONNECTION_SPACING_S",
@@ -275,16 +279,21 @@ def make_unverified_context() -> ssl.SSLContext:
     return ctx
 
 
-def fetch_https_text(
-    host: str, path: str, options: ScanOptions, *, max_bytes: int = 4096
-) -> tuple[int, str]:
-    """GET ``https://host<path>`` on ``options.tls_port`` and return ``(status, body_text)``.
+def fetch_https(
+    host: str,
+    path: str,
+    options: ScanOptions,
+    *,
+    port: int | None = None,
+    max_bytes: int = 4096,
+    accept: str = "text/plain",
+) -> HttpResponse:
+    """GET ``https://host:port<path>`` and return the raw response (status, headers, body bytes).
 
     * The name is resolved once under ``options.ip_policy`` and the connection is IP-pinned.
     * The certificate is verified (system store plus ``options.ca_file``) including the hostname.
-    * Redirects are never followed: a 3xx is returned as-is.
-    * At most 16 KiB of headers and ``max_bytes`` of body are read; the body is decoded as UTF-8
-      with replacement characters.
+    * Redirects are never followed: a 3xx is returned as-is (its ``Location`` header included).
+    * At most 16 KiB of headers and ``max_bytes`` of body are read.
 
     Raises ``ResolutionError``, ``BlockedAddress`` or :class:`FetchError` (all ``PqcheckupError``).
     """
@@ -293,11 +302,12 @@ def fetch_https_text(
 
     if not path.startswith("/") or any(c in path for c in " \r\n\t") or len(path) > 2048:
         raise FetchError(f"invalid path {path!r}")
+    use_port = options.tls_port if port is None else port
     timeout = options.timeout_s
-    target = resolve(host, options.tls_port, options.ip_policy, timeout)
+    target = resolve(host, use_port, options.ip_policy, timeout)
     deadline = time.monotonic() + timeout
     try:
-        sock = open_tcp(target, timeout, options.ip_policy)
+        sock = open_tcp(target, timeout, options.ip_policy, port=use_port)
     except BlockedAddress:
         raise
     except OSError as exc:
@@ -315,7 +325,7 @@ def fetch_https_text(
                 user_agent=options.user_agent,
                 deadline=deadline,
                 max_body=max(0, max_bytes),
-                accept="text/plain",
+                accept=accept,
             )
     except (OSError, ValueError) as exc:
         raise FetchError(
@@ -323,6 +333,20 @@ def fetch_https_text(
         ) from exc
     finally:
         sock.close()
+    return response
+
+
+def fetch_https_text(
+    host: str, path: str, options: ScanOptions, *, max_bytes: int = 4096
+) -> tuple[int, str]:
+    """GET ``https://host<path>`` on ``options.tls_port`` and return ``(status, body_text)``.
+
+    Thin wrapper over :func:`fetch_https`: verifies the cert, pins the IP, never follows redirects,
+    and decodes the body as UTF-8 with replacement characters.
+
+    Raises ``ResolutionError``, ``BlockedAddress`` or :class:`FetchError` (all ``PqcheckupError``).
+    """
+    response = fetch_https(host, path, options, max_bytes=max_bytes, accept="text/plain")
     if response.status is None:
         raise FetchError(f"fetch https://{host}{path} failed: {response.error or 'no response'}")
     return response.status, response.body.decode("utf-8", errors="replace")

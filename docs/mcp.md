@@ -39,10 +39,13 @@ claude mcp add pqcheckup -- pqcheckup-mcp
 | Tool | Arguments | What it does |
 |---|---|---|
 | `check_website` | `domain`, `port` (443), `include_ssh` (false), `allow_private` (false) | Checks a site's TLS (and, opt-in, its SSH) for post-quantum key exchange. |
+| `check_connections` | `domain`, `max_origins` (12), `allow_private` (false) | Checks the site **and** the external origins its home page loads (CDNs, fonts, analytics, APIs), grading each and flagging the weakest link. |
 | `check_code` | `path` | Scans a local directory or `.zip` for quantum-vulnerable cryptography (read in place, never executed). |
 
-Each returns a compact object: the **A–F grade**, a plain-language **headline**, the compliance
-**deadlines** that apply, and the full report as **Markdown**.
+`check_website` and `check_code` each return a compact object: the **A–F grade**, a plain-language
+**headline**, the compliance **deadlines** that apply, and the full report as **Markdown**.
+`check_connections` returns the primary site's grade, each referenced origin's grade, the weakest
+link, and which origins are not post-quantum.
 
 ```jsonc
 // check_website("cloudflare.com")
@@ -56,10 +59,30 @@ Each returns a compact object: the **A–F grade**, a plain-language **headline*
 }
 ```
 
+```jsonc
+// check_connections("example.com")
+{
+  "target": "example.com",
+  "weakest_grade": "F",
+  "summary": "example.com grades A, but 2 of 9 external origins it loads are not post-quantum (weakest link: F).",
+  "primary": {"host": "example.com", "grade": "A", "post_quantum": true, "third_party": false},
+  "third_parties": [
+    {"host": "fonts.googleapis.com", "source": "style", "grade": "A", "post_quantum": true, "third_party": true},
+    {"host": "ads.tracker.net", "source": "script", "grade": "F", "post_quantum": false, "third_party": true}
+  ],
+  "not_post_quantum": ["ads.tracker.net"]
+}
+```
+
+`check_connections` reads the origins the HTML **declares** (scripts, styles, fonts, frames,
+preconnect hints, form targets) and follows one same-site redirect; it does not run JavaScript, so
+purely dynamic `fetch()` calls are out of scope.
+
 ## Safety
 
-- `check_website` scans **public hosts only** by default (the engine's SSRF guard with IP pinning),
-  so an agent cannot be steered into probing internal or cloud-metadata addresses. Pass
+- `check_website` and `check_connections` scan **public hosts only** by default (the engine's SSRF
+  guard with IP pinning), so an agent cannot be steered into probing internal or cloud-metadata
+  addresses. `check_connections` also caps how many origins it will follow. Pass
   `allow_private: true` only to check a host on your own network.
 - Only check hosts you own or are authorized to test. SSH is opt-in (`include_ssh`).
 - `check_code` reads files in place and never runs them.

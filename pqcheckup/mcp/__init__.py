@@ -7,6 +7,6 @@ thin binding to the ``mcp`` package is in :mod:`pqcheckup.mcp.server`.
 
 from __future__ import annotations
 
-from pqcheckup.mcp.tools import check_code, check_website
+from pqcheckup.mcp.tools import check_code, check_connections, check_website
 
-__all__ = ["check_code", "check_website"]
+__all__ = ["check_code", "check_connections", "check_website"]
