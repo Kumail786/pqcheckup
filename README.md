@@ -39,6 +39,18 @@ browser. To also run the web app locally, install the `web` extra:
 Exit codes: 0 OK · 1 a finding at or above `--fail-on` · 2 usage error · 3 nothing scanned ·
 4 internal error. Details: `docs/cli.md`.
 
+## Use it from an AI agent (MCP)
+An [MCP](https://modelcontextprotocol.io) server lets Claude Code, Claude Desktop, Cursor or any
+MCP client run the check itself:
+```sh
+pipx install 'pqcheckup[mcp] @ git+https://github.com/Kumail786/pqcheckup'   # adds `pqcheckup-mcp`
+```
+```json
+{ "mcpServers": { "pqcheckup": { "command": "pqcheckup-mcp" } } }
+```
+Tools: `check_website` (TLS, opt-in SSH) and `check_code` (local repo/zip). Public hosts only by
+default. Details: `docs/mcp.md`.
+
 ## Web app (dev)
 ```sh
 PQCHECKUP_DB_PATH=build/dev.db pqcheckup-web --port 8080

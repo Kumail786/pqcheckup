@@ -38,6 +38,9 @@ web = [
   "jinja2>=3.1",
   "python-multipart>=0.0.18",
 ]
+mcp = [
+  "mcp>=2",
+]
 dev = [
   "pytest>=8.0",
   "pytest-timeout>=2.3",
@@ -50,6 +53,7 @@ dev = [
 pqcheckup = "pqcheckup.cli:main"
 pqcheckup-web = "pqcheckup.web.launch:web"
 pqcheckup-admin = "pqcheckup.web.launch:admin"
+pqcheckup-mcp = "pqcheckup.mcp.server:main"
 
 [tool.hatch.version]
 path = "pqcheckup/__init__.py"

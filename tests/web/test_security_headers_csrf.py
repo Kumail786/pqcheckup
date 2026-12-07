@@ -166,6 +166,9 @@ def test_upload_without_csrf_is_403_and_leaves_nothing(web: Web) -> None:
 
 def test_csrf_token_must_match_cookie(web: Web) -> None:
     token = web.csrf()
+    # Replace the jar's valid cookie outright: on httpx >= 0.28 a plain set() keeps the original
+    # alongside the new one, so the server would still see the good cookie.
+    web.client.cookies.clear()
     web.client.cookies.set(CSRF_COOKIE, token + "x")
     assert web.post("/scan", {"domain": "example.org", "csrf_token": token}).status_code == 403
 
