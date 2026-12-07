@@ -17,6 +17,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 from pqcheckup.errors import BlockedAddress, ResolutionError
 from pqcheckup.models import TargetSpec
+from pqcheckup.web.badge import grade_badge_svg
 from pqcheckup.web.content import (
     SHELF_LIFE,
     SHELF_LIFE_VALUES,
@@ -54,6 +55,8 @@ __all__ = ["router"]
 router = APIRouter()
 
 RESULT_HEADERS = {"cache-control": "no-store", "x-robots-tag": ROBOTS_NOINDEX}
+# The badge is a public image embedded on other sites, so allow brief shared caching; still noindex.
+BADGE_HEADERS = {"cache-control": "public, max-age=600", "x-robots-tag": ROBOTS_NOINDEX}
 MSG_OPTED_OUT = (
     "The owner of this domain asked us not to scan it, so we cannot check it. "
     "If you own it, see the opt-out page for how to remove the block."
@@ -239,6 +242,14 @@ def result_page(request: Request, scan_id: str) -> HTMLResponse:
         )
         _record_view(ctx, request, row)
     return ctx.page(request, "result.html", context, headers=RESULT_HEADERS)
+
+
+@router.get("/r/{scan_id}/badge.svg")
+def result_badge(request: Request, scan_id: str) -> Response:
+    """Embeddable SVG grade badge for one scan (unknown ``?`` until the scan is done)."""
+    row = get_ctx(request).scan_or_404(scan_id, "endpoint")
+    grade = row.grade if row.state == "done" else None
+    return Response(grade_badge_svg(grade), media_type="image/svg+xml", headers=BADGE_HEADERS)
 
 
 @router.get("/api/r/{scan_id}/status")

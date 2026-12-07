@@ -1,5 +1,8 @@
 # Post-Quantum Checkup
 
+[![Post-quantum readiness](https://img.shields.io/badge/post--quantum-check%20your%20site-4b2fd6)](https://pqcheckup.com)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 Post-quantum readiness checks for websites, SSH servers, certificates and code, in one
 plain-language report.
 

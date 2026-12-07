@@ -392,6 +392,9 @@ fieldset { border: 0; margin: 0 0 var(--s5); padding: 0; min-width: 0; }
 .copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); margin: 0 0 var(--s3); }
 .copy-row input { min-height: 42px; }
 .copy-row .btn { min-height: 42px; }
+.badge-embed .copy-row input { font-family: var(--mono); font-size: 0.8rem; }
+.badge-preview { margin: var(--s2) 0 var(--s3); }
+.badge-preview img { display: block; }
 
 /* ------------------------------------------------------------------ home: hero */
 .hero { overflow: hidden; }

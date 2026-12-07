@@ -154,6 +154,22 @@
           <textarea id="share-text" readonly rows="3">We checked {{ spec.host }} for post-quantum readiness with Post-Quantum Checkup and got grade {{ view.grade }}. {{ share_url }}</textarea>
           <button type="button" class="btn btn-small" data-copy-target="share-text" hidden>{{ ui.icon("copy") }} Copy text</button>
         </section>
+
+        <section class="rail-card badge-embed" aria-labelledby="badge-title">
+          <h2 id="badge-title">Add a badge</h2>
+          <p>Show this grade on your site or README. It updates when you re-check.</p>
+          <p class="badge-preview"><img src="{{ share_url }}/badge.svg" alt="Post-quantum readiness: grade {{ view.grade }}"></p>
+          <label class="label" for="badge-md">Markdown</label>
+          <div class="copy-row">
+            <input id="badge-md" type="text" readonly value="[![Post-quantum readiness]({{ share_url }}/badge.svg)]({{ share_url }})" aria-label="Markdown badge snippet">
+            <button type="button" class="btn btn-small" data-copy-target="badge-md" hidden>{{ ui.icon("copy") }} Copy</button>
+          </div>
+          <label class="label" for="badge-html">HTML</label>
+          <div class="copy-row">
+            <input id="badge-html" type="text" readonly value='<a href="{{ share_url }}"><img src="{{ share_url }}/badge.svg" alt="Post-quantum readiness: grade {{ view.grade }}"></a>' aria-label="HTML badge snippet">
+            <button type="button" class="btn btn-small" data-copy-target="badge-html" hidden>{{ ui.icon("copy") }} Copy</button>
+          </div>
+        </section>
       </aside>
 
       <section class="report-sheet" aria-labelledby="downloads-title">
