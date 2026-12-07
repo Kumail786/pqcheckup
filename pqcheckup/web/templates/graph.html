@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{% if row and state == "done" %}{{ row.target.split(':')[0] }}: connection graph · Post-Quantum Checkup{% else %}Connection graph · Post-Quantum Checkup{% endif %}{% endblock %}
+{% if row %}{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}{% endif %}
+{% block head %}
+{% if row and state in ("queued", "running") %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}
+{% endblock %}
+{% block content %}
+
+{% if not row %}
+{# ================================================================= the form #}
+<section class="band hero" aria-labelledby="graph-title">
+  <div class="hero-dots" aria-hidden="true"></div>
+  <div class="frame">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span>Free</span><span>No sign-up</span><span>The whole page, not just the front door</span></p>
+        <h1 class="display" id="graph-title">Check your connection graph</h1>
+        <p class="lede">Your site can use post-quantum key exchange on its own domain and still load scripts, fonts, frames and APIs from other origins that do not. We grade the site <em>and</em> every origin its home page loads, then show you the weakest link.</p>
+
+        <nav class="mode-tabs" aria-label="What to check">
+          <a href="/">{{ ui.icon("globe") }} Website</a>
+          <a href="/graph" aria-current="page">{{ ui.icon("globe") }} Connection graph</a>
+          <a href="/code">{{ ui.icon("code") }} Code (.zip)</a>
+        </nav>
+        <form class="scan-form" method="post" action="/graph">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+          <label class="field">
+            <span class="field-label">Website address</span>
+            <input name="domain" type="text" inputmode="url" autocapitalize="off" autocorrect="off"
+                   spellcheck="false" placeholder="example.com" value="{{ domain }}" required
+                   aria-describedby="graph-hint">
+          </label>
+          <p class="hint" id="graph-hint">We read the origins the page declares and check up to {{ site.max_graph_origins }} of them. Only check sites you own or are authorized to test.</p>
+          <button class="btn btn-primary btn-block btn-tall" type="submit">Map the connections {{ ui.icon("arrow") }}</button>
+        </form>
+      </div>
+
+      <div class="code-side">
+        <section aria-labelledby="graph-why">
+          <span class="label" id="graph-why">Why this matters</span>
+          <ul class="ruled">
+            <li>{{ ui.icon("check") }}<span>A browser loading your page connects to every origin it references, not just your domain.</span></li>
+            <li>{{ ui.icon("check") }}<span>If any of those still use classical key exchange, traffic to them can be harvested today and decrypted once a quantum computer exists.</span></li>
+            <li>{{ ui.icon("check") }}<span>We grade each one and flag the weakest link, so you know where to look first.</span></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% elif state in ("queued", "running") %}
+{# ================================================================= pending #}
+<section class="band pending">
+  <div class="frame">
+    <div class="pending-panel" data-status-url="/api/g/{{ row.id }}/status">
+      <div class="pending-head">
+        <div class="spinner" aria-hidden="true"></div>
+        <h1>Mapping <span>{{ row.target.split(':')[0] }}</span>…</h1>
+      </div>
+      <p id="progress-text" class="progress-line" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Starting…") }}</p>
+      <div class="pending-foot">
+        <p>We read the page, then check it and the origins it loads. This can take up to a minute. The page updates by itself. <a href="/g/{{ row.id }}">Refresh</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% elif state == "error" %}
+{# ================================================================= error #}
+<section class="band">
+  <div class="frame">
+    <div class="state-panel">
+      <span class="section-label">Check stopped · {{ row.target.split(':')[0] }}</span>
+      <h1>We could not finish this check</h1>
+      <p class="error-detail">{{ row.error or "Something went wrong." }}</p>
+      <p><a class="btn btn-primary" href="/graph">Try another site {{ ui.icon("arrow") }}</a></p>
+    </div>
+  </div>
+</section>
+
+{% else %}
+{# ================================================================= done #}
+{% set primary = graph.primary %}
+{% set origins = graph.origins %}
+{% set not_pq = origins|selectattr("third_party")|selectattr("reachable")|rejectattr("post_quantum")|list %}
+{% set primary_weak = primary.reachable and not primary.post_quantum %}
+<section class="band result-head" aria-labelledby="graph-verdict">
+  <div class="frame">
+    <div class="result-top">
+      <span class="label">Connection graph · Result</span>
+      <a class="btn btn-small" href="/graph">Check another site {{ ui.icon("arrow") }}</a>
+    </div>
+    <div class="result-grade">
+      <div class="seal">
+        <div class="grade-badge {{ graph.weakest_grade|grade_class }}" role="img" aria-label="Weakest-link grade {{ graph.weakest_grade }}">{{ graph.weakest_grade }}</div>
+        <span class="label">Weakest link</span>
+      </div>
+      <div class="result-headline">
+        <p class="host"><span class="label">Site</span><span>{{ primary.host }}{% if primary.port != 443 %}:{{ primary.port }}{% endif %}</span></p>
+        <h1 class="verdict" id="graph-verdict">
+          {% if not_pq and primary_weak %}{{ primary.host }} and {{ not_pq|length }} of the {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads still use classical key exchange.{% elif not_pq %}{{ primary.host }} grades {{ primary.grade }}, but {{ not_pq|length }} of {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads {{ "are" if not_pq|length != 1 else "is" }} not post-quantum.{% elif primary_weak and origins %}The {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} {{ primary.host }} loads {{ "are" if origins|length != 1 else "is" }} post-quantum, but the site's own connection still uses classical key exchange.{% elif origins %}{{ primary.host }} and all {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads negotiate post-quantum key exchange.{% else %}{{ primary.host }} grades {{ primary.grade }}; its home page references no external origins we could read.{% endif %}
+        </h1>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="frame">
+    <table class="graph-table">
+      <thead><tr><th scope="col">Grade</th><th scope="col">Origin</th><th scope="col">Loaded as</th><th scope="col">Post-quantum</th></tr></thead>
+      <tbody>
+        {% for node in [primary] + origins %}
+        <tr{% if node.reachable and node.post_quantum == false and node.third_party %} class="is-weak"{% endif %}>
+          <td><span class="grade-chip {{ node.grade|grade_class }}">{{ node.grade }}</span></td>
+          <td class="origin-host">
+            <span>{{ node.host }}{% if node.port != 443 %}:{{ node.port }}{% endif %}</span>
+            {% if loop.first %}<span class="tag tag-soft">this site</span>{% elif not node.third_party %}<span class="tag tag-soft">same site</span>{% else %}<span class="tag">third party</span>{% endif %}
+          </td>
+          <td class="muted">{{ "the page" if loop.first else node.source }}</td>
+          <td>
+            {% if not node.reachable %}<span class="pq pq-unknown">unreachable</span>
+            {% elif node.post_quantum %}<span class="pq pq-yes">{{ ui.icon("check") }} post-quantum</span>
+            {% else %}<span class="pq pq-no">classical only</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="fine-print">We read the origins the page declares (scripts, styles, fonts, frames, preconnect hints, form targets) and follow one same-site redirect. We do not run JavaScript, so origins loaded only by dynamic code are not shown.</p>
+
+    <div class="share-box">
+      <span class="label">Share this result</span>
+      <div class="term-line"><code id="graph-share">{{ share_url }}</code><button type="button" class="btn" data-copy-target="graph-share" hidden>Copy</button></div>
+      <p class="muted">Unlisted link. Deleted after {{ site.result_retention_days }} days.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

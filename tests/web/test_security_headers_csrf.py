@@ -48,6 +48,7 @@ def test_csp_is_exactly_the_plan() -> None:
     [
         "/",
         "/code",
+        "/graph",
         "/audit",
         "/audit/thanks",
         "/opt-out",
@@ -145,6 +146,7 @@ def test_csrf_cookie_secure_in_production(make_web: Callable[..., Web]) -> None:
     ("path", "data"),
     [
         ("/scan", {"domain": "example.org", "port": "443"}),
+        ("/graph", {"domain": "example.org"}),
         ("/audit", {"name": "A", "email": "a@example.org", "consent": "on"}),
         ("/opt-out", {"domain": "example.org"}),
         ("/opt-out/verify", {"domain": "example.org", "token": "x" * 32}),

@@ -13,6 +13,7 @@
 
         <nav class="mode-tabs" aria-label="What to check">
           <a href="/">{{ ui.icon("globe") }} Website</a>
+          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Connection graph</a>{% endif %}
           <a href="/code" aria-current="page">{{ ui.icon("code") }} Code (.zip)</a>
         </nav>
         <form class="upload-form" method="post" action="/code" enctype="multipart/form-data">

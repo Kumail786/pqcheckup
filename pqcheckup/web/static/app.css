@@ -1178,3 +1178,28 @@ fieldset { border: 0; margin: 0 0 var(--s5); padding: 0; min-width: 0; }
 .pending-notice { max-width: 560px; margin-inline: auto; margin-bottom: var(--s5); }
 .report-missing { padding: var(--s5); margin: 0; color: var(--ink-2); }
 .result-head .notice { margin-bottom: var(--s5); }
+
+/* -------------------------------------------------------------- connection graph */
+.graph-table { width: 100%; border-collapse: collapse; margin: var(--s4) 0; font-size: 0.95rem; }
+.graph-table th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 0.8rem;
+  text-transform: uppercase; letter-spacing: 0.04em; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--rule); }
+.graph-table td { padding: var(--s3); border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.graph-table tr.is-weak td { background: var(--g-f-soft); }
+.graph-table .origin-host span:first-child { font-family: var(--mono, monospace); word-break: break-all; }
+.graph-table .origin-host .tag { margin-left: var(--s2); }
+.grade-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem;
+  height: 1.9rem; border-radius: 8px; font-weight: 700; }
+.grade-chip.grade-a { color: var(--g-a); background: var(--g-a-soft); }
+.grade-chip.grade-b { color: var(--g-b); background: var(--g-b-soft); }
+.grade-chip.grade-c { color: var(--g-c); background: var(--g-c-soft); }
+.grade-chip.grade-d { color: var(--g-d); background: var(--g-d-soft); }
+.grade-chip.grade-f { color: var(--g-f); background: var(--g-f-soft); }
+.grade-chip.grade-unknown { color: var(--g-u); background: var(--g-u-soft); }
+.pq { display: inline-flex; align-items: center; gap: var(--s1); font-weight: 600; font-size: 0.9rem; }
+.pq svg { width: 1em; height: 1em; }
+.pq-yes { color: var(--g-a); }
+.pq-no { color: var(--g-f); }
+.pq-unknown { color: var(--ink-2); }
+.share-box { margin-top: var(--s5); padding: var(--s4); border: 1px solid var(--rule); border-radius: 12px; }
+.share-box .term-line { margin-top: var(--s2); }
+.fine-print { color: var(--ink-2); font-size: 0.85rem; margin-top: var(--s3); }

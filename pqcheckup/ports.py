@@ -11,7 +11,7 @@ a golden-data fake.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pqcheckup.code.sources import CodeSource
 from pqcheckup.models import (
@@ -22,6 +22,9 @@ from pqcheckup.models import (
     ScanOptions,
     TargetSpec,
 )
+
+if TYPE_CHECKING:
+    from pqcheckup.net.graph import ConnectionGraph
 
 __all__ = ["ScannerPort"]
 
@@ -44,3 +47,7 @@ class ScannerPort(Protocol):
         *,
         scan_id: str,
     ) -> Report: ...
+
+    def connection_graph(
+        self, target: str, options: ScanOptions, *, max_origins: int
+    ) -> ConnectionGraph: ...

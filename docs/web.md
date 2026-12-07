@@ -49,6 +49,8 @@ Tests: `.venv/bin/pytest tests/web -m "not integration"` (fakes only) and `.venv
 | `PQCHECKUP_RESULT_RETENTION_DAYS` / `PQCHECKUP_CODE_RETENTION_HOURS` | `90` / `24` | Cleanup runs every 10 minutes |
 | `PQCHECKUP_MONITOR_ENABLED` | on | Re-check watched sites and alert their webhook on a grade change (runs in the cleanup thread) |
 | `PQCHECKUP_MAX_WATCHES` | `500` | Cap on active watches across the service |
+| `PQCHECKUP_GRAPH_ENABLED` | on | Offer the connection-graph scan (`/graph`): the site plus the external origins its page loads |
+| `PQCHECKUP_MAX_GRAPH_ORIGINS` | `12` | Most external origins one connection-graph scan will grade |
 | `PQCHECKUP_CODE_MEMORY_MB` | `384` | Address-space cap of the code-scan child process (Linux only; `0` = no cap) |
 | `PQCHECKUP_TRUST_PROXY` | `none` | `fly` trusts `Fly-Client-IP`; `local` trusts the last `X-Forwarded-For` entry from a reverse proxy on a loopback or private address (Caddy on our own server); any other header is ignored |
 | `PQCHECKUP_CONTACT_EMAIL` | empty | Required in production (security.txt, about page) |

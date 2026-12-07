@@ -14,7 +14,7 @@ from starlette.responses import HTMLResponse
 
 from pqcheckup.constants import VERSION
 from pqcheckup.web.config import Settings
-from pqcheckup.web.db import Database, ScanRow, iso_at
+from pqcheckup.web.db import Database, GraphRow, ScanRow, iso_at
 from pqcheckup.web.home import code_languages
 from pqcheckup.web.jobs import JobManager
 from pqcheckup.web.security import (
@@ -66,6 +66,8 @@ def build_env(settings: Settings) -> jinja2.Environment:
         "result_retention_days": settings.result_retention_days,
         "repo_url": REPO_URL,
         "code_languages": code_languages(),
+        "graph_enabled": settings.graph_enabled,
+        "max_graph_origins": settings.max_graph_origins,
     }
     env.filters["grade_class"] = _grade_class
     env.filters["ticks"] = _ticks
@@ -132,6 +134,19 @@ class AppContext:
             raise WebError(404, "We could not find that result.", title="Not found")
         row = self.db.get_scan(scan_id)
         if row is None or row.kind != kind:
+            raise WebError(
+                404,
+                "We could not find that result. Results are deleted after a while, or the link "
+                "may be incomplete.",
+                title="Not found",
+            )
+        return row
+
+    def graph_or_404(self, graph_id: str) -> GraphRow:
+        if not SCAN_ID_RE.match(graph_id):
+            raise WebError(404, "We could not find that result.", title="Not found")
+        row = self.db.get_graph(graph_id)
+        if row is None:
             raise WebError(
                 404,
                 "We could not find that result. Results are deleted after a while, or the link "

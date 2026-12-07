@@ -18,6 +18,7 @@ Logs never contain a result id (ids are secret links), only :func:`log_ref` of i
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -30,6 +31,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pqcheckup import serialization
 from pqcheckup.code.sources import CodeSource
@@ -47,9 +49,12 @@ from pqcheckup.models import (
 from pqcheckup.ports import ScannerPort
 from pqcheckup.web import notify
 from pqcheckup.web.config import Settings
-from pqcheckup.web.db import Database, ScanRow, WatchRow, iso_at, parse_iso
+from pqcheckup.web.db import Database, GraphRow, ScanRow, WatchRow, iso_at, parse_iso
 from pqcheckup.web.isolation import ChildOutcome, run_code_scan, run_isolated, strip_source_text
 from pqcheckup.web.security import log_ref
+
+if TYPE_CHECKING:
+    from pqcheckup.net.graph import ConnectionGraph
 
 __all__ = [
     "EVENT_REF_RETENTION_S",
@@ -147,6 +152,13 @@ class EngineScanner:
 
         return risk_engine.build_report(endpoints, code, options, scan_id=scan_id)
 
+    def connection_graph(
+        self, target: str, options: ScanOptions, *, max_origins: int
+    ) -> ConnectionGraph:
+        from pqcheckup.net.graph import scan_connection_graph
+
+        return scan_connection_graph(target, options, max_origins=max_origins)
+
 
 class _ThrottledProgress:
     """Progress callback writing to the DB at most once per ``interval`` seconds."""
@@ -241,6 +253,7 @@ class JobManager:
             self._started = True
             self._stop.clear()
         recovered = self.db.recover_interrupted(iso_at(self.clock()))
+        recovered += self.db.recover_interrupted_graphs(iso_at(self.clock()))
         if recovered:
             log.warning("marked %d interrupted scan(s) as errors", recovered)
         self.sweep_uploads()
@@ -455,6 +468,94 @@ class JobManager:
             log.exception("endpoint scan of result %s failed", log_ref(scan_id))
             self.db.fail_scan(scan_id, MSG_INTERNAL, iso_at(self.clock()))
 
+    # ------------------------------------------------------------------ connection-graph scans
+    def graph_options(self, spec: TargetSpec) -> ScanOptions:
+        policy = IpPolicy.ANY if self.settings.allow_private_targets else IpPolicy.PUBLIC_ONLY
+        return ScanOptions(
+            tls_port=spec.port,
+            ip_policy=policy,
+            user_agent=self.settings.user_agent,
+            include_snippets=False,
+        )
+
+    def submit_graph(self, spec: TargetSpec, *, requester_hash: str) -> str:
+        """Queue a connection-graph scan. Raises :class:`Busy` when the queue is full."""
+        graph_id = new_scan_id()
+        now = iso_at(self.clock())
+        options = self.graph_options(spec)
+        target = f"{spec.host}:{spec.port}"
+        with self._lock, self.db.transaction() as conn:
+            if self.db.count_active_graphs(conn) >= self.settings.max_queue:
+                raise Busy(MSG_BUSY)
+            self.db.create_graph(
+                graph_id=graph_id,
+                target=target,
+                requester_hash=requester_hash,
+                created_at=now,
+                conn=conn,
+            )
+        self._event("graph_created", graph_id)
+        try:
+            self._dispatch(self._run_graph, graph_id, target, options)
+        except RuntimeError:  # executor shut down
+            self.db.fail_graph(graph_id, MSG_BUSY, iso_at(self.clock()))
+            raise Busy(MSG_BUSY) from None
+        except BaseException:
+            try:
+                self.db.fail_graph(graph_id, MSG_INTERNAL, iso_at(self.clock()))
+            except Exception:
+                log.exception("could not mark graph %s as failed", log_ref(graph_id))
+            raise
+        return graph_id
+
+    def _run_graph(self, graph_id: str, target: str, options: ScanOptions) -> None:
+        budget = self.settings.graph_hard_budget_s
+        try:
+            self.db.set_graph_running(graph_id)
+            self.db.set_graph_progress(graph_id, "Reading the page and the origins it loads…")
+            holder: dict[str, object] = {}
+
+            def work() -> None:
+                try:
+                    holder["graph"] = self.scanner.connection_graph(
+                        target, options, max_origins=self.settings.max_graph_origins
+                    )
+                except BaseException as exc:
+                    holder["error"] = exc
+
+            worker = threading.Thread(
+                target=work, name=f"pqcheckup-graph-{log_ref(graph_id)}", daemon=True
+            )
+            worker.start()
+            worker.join(budget)
+            if worker.is_alive():
+                log.warning(
+                    "graph %s exceeded the %.0f s hard budget", log_ref(graph_id), budget
+                )
+                self.db.fail_graph(
+                    graph_id, MSG_TIMEOUT.format(s=int(budget)), iso_at(self.clock())
+                )
+                return
+            if "error" in holder:
+                raise holder["error"]  # type: ignore[misc]
+            graph = holder.get("graph")
+            if graph is None:
+                raise TypeError("scanner returned no ConnectionGraph")
+            self.db.finish_graph(
+                graph_id,
+                result_json=json.dumps(dataclasses.asdict(graph)),
+                grade=graph.weakest_grade,
+                finished_at=iso_at(self.clock()),
+            )
+            self._event("graph_done", graph_id)
+        except BlockedAddress:
+            self.db.fail_graph(graph_id, MSG_BLOCKED, iso_at(self.clock()))
+        except (ResolutionError, InvalidTarget):
+            self.db.fail_graph(graph_id, MSG_UNRESOLVED, iso_at(self.clock()))
+        except Exception:
+            log.exception("connection-graph scan %s failed", log_ref(graph_id))
+            self.db.fail_graph(graph_id, MSG_INTERNAL, iso_at(self.clock()))
+
     # ------------------------------------------------------------------ code scans
     def new_upload_dir(self) -> Path:
         """``mkdtemp(prefix="pqcheckup-up-", dir=TMP)``: mode 0700, registered as active."""
@@ -638,6 +739,9 @@ class JobManager:
             "endpoint_scans": self.db.delete_scans_before(
                 "endpoint", iso_at(now - s.result_retention_days * 86400)
             ),
+            "graph_scans": self.db.delete_graphs_before(
+                iso_at(now - s.result_retention_days * 86400)
+            ),
             "requester_hashes": self.db.clear_requester_hashes_before(
                 iso_at(now - IP_HASH_RETENTION_S)
             ),
@@ -781,6 +885,16 @@ class JobManager:
         if row.report_json is None:
             return None
         return serialization.load_report(row.report_json)
+
+    def load_graph(self, row: GraphRow) -> dict[str, object] | None:
+        """The stored ConnectionGraph as a plain dict (the template reads it directly)."""
+        if row.result_json is None:
+            return None
+        try:
+            data = json.loads(row.result_json)
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
 
     def options_of(self, row: ScanRow) -> ScanOptions:
         try:

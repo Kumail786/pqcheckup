@@ -75,6 +75,9 @@ class Settings:
     code_retention_hours: int = 24
     monitor_enabled: bool = True
     max_watches: int = 500
+    # Connection-graph scans (the site plus the external origins its page loads).
+    graph_enabled: bool = True
+    max_graph_origins: int = 12
     trust_proxy: str = "none"
     contact_email: str = ""
     # Optional https payment link (e.g. a hosted checkout page) shown after an audit request.
@@ -86,6 +89,8 @@ class Settings:
     # Not environment-driven; tests shorten them.
     cleanup_interval_s: float = 600.0
     endpoint_hard_budget_s: float = 90.0
+    # A graph scan runs N+1 endpoint scans, so it gets a larger wall-clock kill than one scan.
+    graph_hard_budget_s: float = 120.0
     # Monitoring: per-watch re-check cadence, watches processed per pass, webhook limits.
     monitor_interval_s: float = 86400.0
     monitor_batch: int = 3
@@ -164,6 +169,8 @@ class Settings:
             result_retention_days=_int(env, "PQCHECKUP_RESULT_RETENTION_DAYS", 90, minimum=1),
             code_retention_hours=_int(env, "PQCHECKUP_CODE_RETENTION_HOURS", 24, minimum=1),
             monitor_enabled=_bool(env, "PQCHECKUP_MONITOR_ENABLED", True),
+            graph_enabled=_bool(env, "PQCHECKUP_GRAPH_ENABLED", True),
+            max_graph_origins=_int(env, "PQCHECKUP_MAX_GRAPH_ORIGINS", 12, minimum=1),
             max_watches=_int(env, "PQCHECKUP_MAX_WATCHES", 500, minimum=1),
             trust_proxy=trust,
             contact_email=env.get("PQCHECKUP_CONTACT_EMAIL", "").strip(),

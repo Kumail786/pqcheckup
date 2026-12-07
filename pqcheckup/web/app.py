@@ -21,7 +21,14 @@ from starlette.staticfiles import StaticFiles
 
 from pqcheckup.constants import VERSION
 from pqcheckup.ports import ScannerPort
-from pqcheckup.web import routes_code, routes_forms, routes_pages, routes_scan, routes_watch
+from pqcheckup.web import (
+    routes_code,
+    routes_forms,
+    routes_graph,
+    routes_pages,
+    routes_scan,
+    routes_watch,
+)
 from pqcheckup.web.config import Settings
 from pqcheckup.web.context import AppContext, build_env, get_ctx
 from pqcheckup.web.db import Database
@@ -123,6 +130,7 @@ def create_app(settings: Settings | None = None, *, scanner: ScannerPort | None 
     app.include_router(routes_code.router)
     app.include_router(routes_forms.router)
     app.include_router(routes_watch.router)
+    app.include_router(routes_graph.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     # Added innermost first: request log (outermost) -> headers -> body limit -> app.

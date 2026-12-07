@@ -143,9 +143,11 @@ class FakeScanner:
     code_golden: str = "code_result_mixed"
     endpoint_error: BaseException | None = None
     delay_s: float = 0.0
+    graph_error: BaseException | None = None
     endpoint_calls: list[tuple[TargetSpec, ScanOptions]] = field(default_factory=list)
     code_calls: list[tuple[str, list[str], ScanOptions]] = field(default_factory=list)
     report_calls: list[ScanOptions] = field(default_factory=list)
+    graph_calls: list[tuple[str, ScanOptions, int]] = field(default_factory=list)
 
     def scan_endpoint(
         self, spec: TargetSpec, options: ScanOptions, progress: ProgressFn | None
@@ -192,6 +194,21 @@ class FakeScanner:
         expected = EXPECTED[golden]
         grade = str(expected.get("grade") or expected.get("code_grade"))
         return fake_report(eps, code, options, scan_id=scan_id, grade=grade)
+
+    def connection_graph(self, target: str, options: ScanOptions, *, max_origins: int) -> Any:
+        from pqcheckup.net.graph import ConnectionGraph, GraphNode
+
+        self.graph_calls.append((target, options, max_origins))
+        if self.graph_error is not None:
+            raise self.graph_error
+        host = target.split(":")[0]
+        primary = GraphNode(host, 443, "page", False, True, True, "A")
+        origins = [
+            GraphNode("fonts.googleapis.com", 443, "style", True, True, True, "A"),
+            GraphNode("ads.tracker.net", 443, "script", True, True, False, "F"),
+        ][:max_origins]
+        weakest = "F" if any(o.grade == "F" for o in origins) else "A"
+        return ConnectionGraph(primary=primary, origins=origins, weakest_grade=weakest)
 
 
 # --------------------------------------------------------------------------- stand-ins
@@ -379,6 +396,16 @@ class Web:
         match = RESULT_RE.match(response.headers["location"])
         assert match, response.headers["location"]
         return match.group(2)
+
+    def graph(
+        self, domain: str = "example.org", *, csrf: bool = True, **kwargs: Any
+    ) -> Any:
+        return self.post("/graph", {"domain": domain}, csrf=csrf, **kwargs)
+
+    def graph_id(self, domain: str = "example.org", **kwargs: Any) -> str:
+        response = self.graph(domain, **kwargs)
+        assert response.status_code == 303, response.text[:500]
+        return response.headers["location"].rsplit("/", 1)[-1]
 
     def upload_dirs(self) -> list[str]:
         root = Path(self.ctx.settings.tmp_dir)

@@ -25,9 +25,9 @@ from typing import Any
 
 from pqcheckup.models import utc_timestamp
 
-__all__ = ["Database", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
+__all__ = ["Database", "GraphRow", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _MIGRATIONS: dict[int, tuple[str, ...]] = {
     1: (
@@ -88,6 +88,23 @@ _MIGRATIONS: dict[int, tuple[str, ...]] = {
             active INTEGER NOT NULL DEFAULT 1,
             fail_count INTEGER NOT NULL DEFAULT 0)""",
         "CREATE INDEX IF NOT EXISTS watches_due ON watches(active, last_checked_at)",
+    ),
+    3: (
+        # Connection-graph scans: a site plus the external origins its page loads. Kept in their
+        # own table (not scans) so the core scans schema is untouched. result_json holds the
+        # serialized ConnectionGraph; grade holds the weakest link.
+        """CREATE TABLE IF NOT EXISTS graphs(
+            id TEXT PRIMARY KEY,
+            target TEXT NOT NULL,
+            state TEXT CHECK(state IN ('queued','running','done','error')),
+            progress TEXT,
+            error TEXT,
+            grade TEXT,
+            result_json TEXT,
+            requester_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            finished_at TEXT)""",
+        "CREATE INDEX IF NOT EXISTS graphs_active ON graphs(state, created_at)",
     ),
 }
 
@@ -154,6 +171,24 @@ class LeadRow:
     message: str
     scan_id: str
     consent: bool
+
+
+@dataclass(frozen=True)
+class GraphRow:
+    id: str
+    target: str
+    state: str
+    progress: str | None
+    error: str | None
+    grade: str | None
+    result_json: str | None
+    requester_hash: str
+    created_at: str
+    finished_at: str | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> GraphRow:
+        return cls(**dict(row))
 
 
 @dataclass(frozen=True)
@@ -360,14 +395,102 @@ class Database:
             )
             return cur.rowcount
 
-    def clear_requester_hashes_before(self, cutoff: str) -> int:
-        """Blank the IP hash on every row created before ``cutoff`` (any kind, any state)."""
+    # ------------------------------------------------------------------ connection graphs
+    def create_graph(
+        self,
+        *,
+        graph_id: str,
+        target: str,
+        requester_hash: str,
+        created_at: str,
+        conn: sqlite3.Connection | None = None,
+    ) -> None:
+        sql = (
+            "INSERT INTO graphs(id, target, state, requester_hash, created_at)"
+            " VALUES (?, ?, 'queued', ?, ?)"
+        )
+        args = (graph_id, target, requester_hash, created_at)
+        if conn is not None:
+            conn.execute(sql, args)
+            return
+        with self.connect() as c:
+            c.execute(sql, args)
+
+    def get_graph(self, graph_id: str) -> GraphRow | None:
         with self.connect() as conn:
-            return conn.execute(
+            row = conn.execute("SELECT * FROM graphs WHERE id = ?", (graph_id,)).fetchone()
+        return GraphRow.from_row(row) if row else None
+
+    def set_graph_running(self, graph_id: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE graphs SET state = 'running' WHERE id = ? AND state = 'queued'", (graph_id,)
+            )
+
+    def set_graph_progress(self, graph_id: str, progress: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE graphs SET progress = ? WHERE id = ? AND state IN ('queued','running')",
+                (progress, graph_id),
+            )
+
+    def finish_graph(
+        self, graph_id: str, *, result_json: str, grade: str, finished_at: str
+    ) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE graphs SET state = 'done', progress = NULL, error = NULL,"
+                " result_json = ?, grade = ?, finished_at = ? WHERE id = ?",
+                (result_json, grade, finished_at, graph_id),
+            )
+
+    def fail_graph(self, graph_id: str, error: str, finished_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE graphs SET state = 'error', progress = NULL, error = ?, finished_at = ?"
+                " WHERE id = ?",
+                (error, finished_at, graph_id),
+            )
+
+    def count_active_graphs(self, conn: sqlite3.Connection | None = None) -> int:
+        sql = "SELECT COUNT(*) FROM graphs WHERE state IN ('queued','running')"
+        if conn is not None:
+            return int(conn.execute(sql).fetchone()[0])
+        with self.connect() as c:
+            return int(c.execute(sql).fetchone()[0])
+
+    def recover_interrupted_graphs(self, finished_at: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute(
+                "UPDATE graphs SET state = 'error', progress = NULL,"
+                " error = 'interrupted, please rescan', finished_at = ?"
+                " WHERE state IN ('queued','running')",
+                (finished_at,),
+            )
+            return cur.rowcount
+
+    def delete_graphs_before(self, cutoff: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM graphs WHERE created_at < ? AND state IN ('done','error')",
+                (cutoff,),
+            )
+            return cur.rowcount
+
+    def clear_requester_hashes_before(self, cutoff: str) -> int:
+        """Blank the IP hash on every scan and graph row created before ``cutoff``."""
+        with self.connect() as conn:
+            scans = conn.execute(
                 "UPDATE scans SET requester_hash = ''"
                 " WHERE requester_hash != '' AND created_at < ?",
                 (cutoff,),
             ).rowcount
+            graphs = conn.execute(
+                "UPDATE graphs SET requester_hash = ''"
+                " WHERE requester_hash != '' AND created_at < ?",
+                (cutoff,),
+            ).rowcount
+            return scans + graphs
 
     def scan_copies(self, row: ScanRow) -> list[str]:
         """Ids of the rows holding the same handshakes as ``row`` (re-filters and cache reuses

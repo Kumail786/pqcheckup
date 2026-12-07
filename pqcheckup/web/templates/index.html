@@ -39,6 +39,7 @@
 
         <nav class="mode-tabs" aria-label="What to check">
           <a href="/" aria-current="page">{{ ui.icon("globe") }} Website</a>
+          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Connection graph</a>{% endif %}
           <a href="/code">{{ ui.icon("code") }} Code (.zip)</a>
         </nav>
         <form class="scan-form" method="post" action="/scan" novalidate>
