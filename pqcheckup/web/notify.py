@@ -4,62 +4,116 @@ A watch sends a JSON POST to a user-supplied URL (Slack, Discord or any endpoint
 carries both ``text`` (Slack) and ``content`` (Discord) so an incoming webhook of either renders
 it, plus structured fields for generic consumers.
 
-SSRF guard: the URL must be ``https`` and its host must resolve to a public address, re-checked
-right before each send (the engine's own resolver, so DNS-rebinding and private ranges are caught
-the same way a scan target is). Redirects are refused so a 30x cannot bounce the POST inward.
+SSRF guard: the URL must be ``https`` on port 443 or 8443, its host is resolved once under
+``PUBLIC_ONLY`` (every answer must be public), and the POST is sent over a socket **pinned to that
+one resolved IP** via the engine's ``open_tcp`` (which re-checks the address). The hostname string
+never reaches a stdlib HTTP client, so there is no second DNS lookup to rebind: the request lands
+on the exact IP we validated, or nowhere. Delivery outcomes are not reported back to the submitter,
+so the feature cannot be used as an open/closed/status oracle against other hosts.
 """
 
 from __future__ import annotations
 
 import json
-import urllib.error
-import urllib.request
+import logging
+import ssl
+import time
 from urllib.parse import urlsplit
 
 from pqcheckup.errors import BlockedAddress, ResolutionError
-from pqcheckup.models import IpPolicy
-from pqcheckup.web.validation import precheck_resolution
+from pqcheckup.models import IpPolicy, ResolvedTarget
+from pqcheckup.net.connect import (
+    SocketWatchdog,
+    describe_socket_error,
+    make_verified_context,
+    open_tcp,
+)
+from pqcheckup.net.httpget import host_header
+from pqcheckup.net.resolve import resolve
+
+log = logging.getLogger("pqcheckup.web")
 
 WEBHOOK_TIMEOUT_S = 6.0
-_MAX_RESPONSE_BYTES = 2048
+ALLOWED_PORTS = frozenset({443, 8443})
 _UA = "pqcheckup-monitor/0.1 (+https://pqcheckup.com/about)"
 
 
 class WebhookError(Exception):
-    """A webhook URL is invalid, blocked, or did not accept the POST."""
+    """A webhook URL is invalid or not allowed. The message is safe to show the submitter."""
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: object, **kwargs: object) -> None:
-        return None  # refuse every redirect: a 30x must not bounce the POST to a new host
+class WebhookDeliveryError(WebhookError):
+    """We could not deliver to a valid, public webhook (connect/TLS/HTTP failure).
 
-
-def _opener() -> urllib.request.OpenerDirector:
-    return urllib.request.build_opener(_NoRedirect())
-
-
-def check_webhook_url(
-    url: str, *, timeout_s: float, allow_private: bool = False
-) -> tuple[str, int]:
-    """Validate scheme and resolve the host to a public address. Returns ``(host, port)``.
-
-    Raises :class:`WebhookError` with a user-safe message.
+    Its message is deliberately generic: the specific outcome (refused, timeout, HTTP status) must
+    not leak back to the submitter, or the feature becomes a connectivity/status oracle.
     """
+
+
+def _parse_target(url: str) -> tuple[str, int, str]:
+    """``(host, port, path_with_query)`` after enforcing https and an allowed port."""
     parts = urlsplit(url.strip())
     if parts.scheme != "https":
         raise WebhookError("The webhook URL must start with https://")
     host = parts.hostname
     if not host:
         raise WebhookError("That webhook URL has no host.")
-    port = parts.port or 443
+    try:
+        port = parts.port or 443
+    except ValueError as exc:
+        raise WebhookError("That webhook URL has an invalid port.") from exc
+    if port not in ALLOWED_PORTS:
+        raise WebhookError("The webhook URL must use port 443 or 8443.")
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    if len(path) > 2048 or any(c in path for c in " \r\n\t"):
+        raise WebhookError("That webhook URL is malformed.")
+    return host, port, path
+
+
+def _resolve_public(
+    host: str, port: int, timeout_s: float, allow_private: bool
+) -> tuple[ResolvedTarget, IpPolicy]:
     policy = IpPolicy.ANY if allow_private else IpPolicy.PUBLIC_ONLY
     try:
-        precheck_resolution(host, port, policy=policy, timeout_s=timeout_s)
+        return resolve(host, port, policy, timeout_s), policy
     except BlockedAddress as exc:
         raise WebhookError("That webhook host is not allowed.") from exc
     except ResolutionError as exc:
         raise WebhookError("We could not resolve that webhook host.") from exc
+
+
+def check_webhook_url(
+    url: str, *, timeout_s: float, allow_private: bool = False
+) -> tuple[str, int]:
+    """Validate scheme, port and public resolution without sending. Returns ``(host, port)``.
+
+    Raises :class:`WebhookError` with a user-safe message. Used for pre-validation and tests.
+    """
+    host, port, _ = _parse_target(url)
+    _resolve_public(host, port, timeout_s, allow_private)
     return host, port
+
+
+def _read_status(tls: ssl.SSLSocket, deadline: float) -> int | None:
+    data = b""
+    while b"\r\n" not in data and len(data) < 256:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            break
+        tls.settimeout(left)
+        chunk = tls.recv(128)
+        if not chunk:
+            break
+        data += chunk
+    first = data.split(b"\r\n", 1)[0].split(b" ", 2)
+    if len(first) >= 2 and first[0].startswith(b"HTTP/"):
+        try:
+            return int(first[1])
+        except ValueError:
+            return None
+    return None
 
 
 def post_webhook(
@@ -69,30 +123,45 @@ def post_webhook(
     timeout_s: float = WEBHOOK_TIMEOUT_S,
     allow_private: bool = False,
 ) -> None:
-    """POST ``payload`` as JSON to ``url``. Raises :class:`WebhookError` on any failure.
+    """POST ``payload`` as JSON to ``url`` over an IP-pinned, certificate-verified connection.
 
-    The URL is re-validated here, so callers never reach a private address even if the stored
-    URL changed meaning since it was saved.
+    Raises :class:`WebhookError` for a bad/unresolvable/blocked URL (safe to show), or
+    :class:`WebhookDeliveryError` for a connect/TLS/HTTP failure (generic message only).
     """
-    check_webhook_url(url, timeout_s=timeout_s, allow_private=allow_private)
+    host, port, path = _parse_target(url)
+    target, policy = _resolve_public(host, port, timeout_s, allow_private)
     body = json.dumps(payload).encode("utf-8")
-    # check_webhook_url has already enforced https and a public host.
-    request = urllib.request.Request(  # noqa: S310 - scheme restricted to https above
-        url,
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json", "User-Agent": _UA},
-    )
+    request = (
+        f"POST {path} HTTP/1.1\r\n"
+        f"Host: {host_header(host, port)}\r\n"
+        f"User-Agent: {_UA}\r\n"
+        "Content-Type: application/json\r\n"
+        f"Content-Length: {len(body)}\r\n"
+        "Accept: application/json\r\n"
+        "Connection: close\r\n\r\n"
+    ).encode("ascii", errors="replace") + body
+    deadline = time.monotonic() + timeout_s
     try:
-        with _opener().open(request, timeout=timeout_s) as response:
-            response.read(_MAX_RESPONSE_BYTES)
-            status = response.status
-    except urllib.error.HTTPError as exc:
-        raise WebhookError(f"The webhook returned HTTP {exc.code}.") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise WebhookError("We could not reach that webhook.") from exc
-    if not 200 <= status < 300:
-        raise WebhookError(f"The webhook returned HTTP {status}.")
+        # open_tcp connects ONLY to target.ip (the pinned, validated address) and re-checks it.
+        sock = open_tcp(target, timeout_s, policy, port=port)
+    except BlockedAddress as exc:
+        raise WebhookError("That webhook host is not allowed.") from exc
+    except OSError as exc:
+        log.info("webhook delivery failed to connect: %s", describe_socket_error(exc))
+        raise WebhookDeliveryError("could not deliver to the webhook") from exc
+    ctx = make_verified_context(None)
+    ctx.check_hostname = True
+    try:
+        with SocketWatchdog(sock, deadline), ctx.wrap_socket(sock, server_hostname=host) as tls:
+            tls.sendall(request)
+            status = _read_status(tls, deadline)
+    except (OSError, ValueError) as exc:
+        log.info("webhook delivery failed: %s", describe_socket_error(exc))
+        raise WebhookDeliveryError("could not deliver to the webhook") from exc
+    finally:
+        sock.close()
+    if status is None or not 200 <= status < 300:
+        raise WebhookDeliveryError("the webhook did not accept the message")
 
 
 def _message(text: str) -> dict[str, object]:

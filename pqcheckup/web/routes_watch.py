@@ -115,6 +115,17 @@ def _create_watch(
             timeout_s=s.webhook_timeout_s,
             allow_private=s.allow_private_targets,
         )
+    except notify.WebhookDeliveryError:
+        # Generic on purpose: the exact connect/HTTP outcome must not become an SSRF/port oracle.
+        return _watch_page(
+            ctx,
+            request,
+            domain=domain_text,
+            webhook_url=webhook_url,
+            error="We couldn't deliver a confirmation to that webhook. Check the URL and that it "
+            "accepts a POST, then try again.",
+            status=400,
+        )
     except notify.WebhookError as exc:
         return _watch_page(
             ctx, request, domain=domain_text, webhook_url=webhook_url, error=str(exc), status=400
@@ -163,8 +174,18 @@ def watch_thanks(request: Request) -> HTMLResponse:
 
 @router.get("/watch/{token}/stop", response_class=HTMLResponse)
 def watch_stop(request: Request, token: str) -> HTMLResponse:
-    """Unsubscribe via the capability link carried in every alert (idempotent)."""
+    """Unsubscribe via the capability link carried in every alert (idempotent).
+
+    Tokens are 128-bit, so this is not brute-forceable; the rate limit just caps unauthenticated
+    DB writes and log noise from anyone poking the route.
+    """
     ctx = get_ctx(request)
+    ctx.rate_limit(
+        "watch_stop_hour",
+        ctx.requester_hash(request),
+        limit=max(10, ctx.settings.rate_form_hour * 4),
+        window_s=3600,
+    )
     stopped = False
     if 8 <= len(token) <= 64 and token.replace("-", "").replace("_", "").isalnum():
         stopped = ctx.db.deactivate_watch(token)

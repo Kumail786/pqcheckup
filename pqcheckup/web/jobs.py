@@ -683,7 +683,9 @@ class JobManager:
 
         worker = threading.Thread(target=work, name="pqcheckup-monitor-scan", daemon=True)
         worker.start()
-        worker.join(self.settings.endpoint_hard_budget_s)
+        # A shorter budget than user scans: monitor runs inline in the cleanup thread, so a slow
+        # (attacker-chosen) host must not stall retention/cleanup for the full endpoint budget.
+        worker.join(self.settings.monitor_scan_budget_s)
         if worker.is_alive():
             return None
         if "error" in holder:

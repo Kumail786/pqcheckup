@@ -88,7 +88,10 @@ class Settings:
     endpoint_hard_budget_s: float = 90.0
     # Monitoring: per-watch re-check cadence, watches processed per pass, webhook limits.
     monitor_interval_s: float = 86400.0
-    monitor_batch: int = 5
+    monitor_batch: int = 3
+    # Monitor scans run inline in the cleanup thread; keep their wall-clock kill shorter than a
+    # user scan so a slow watched host can stall cleanup for at most batch * this.
+    monitor_scan_budget_s: float = 25.0
     deadline_alert_days: int = 30
     webhook_timeout_s: float = 6.0
     webhook_max_fails: int = 5

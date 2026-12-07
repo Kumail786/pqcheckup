@@ -21,6 +21,32 @@ def test_check_webhook_url_rejects_private_address() -> None:
         notify.check_webhook_url("https://10.0.0.1/hook", timeout_s=2.0)
 
 
+def test_check_webhook_url_rejects_nonstandard_port() -> None:
+    # Port is checked before any DNS, so an attacker cannot aim the POST at an arbitrary port.
+    for url in ("https://hooks.example.com:8080/x", "https://hooks.example.com:22/x"):
+        with pytest.raises(notify.WebhookError):
+            notify.check_webhook_url(url, timeout_s=2.0)
+
+
+def test_post_webhook_blocks_literal_private_target() -> None:
+    # Full send path: a literal private/loopback IP is refused at resolve, never connected to.
+    with pytest.raises(notify.WebhookError):
+        notify.post_webhook("https://127.0.0.1/hook", {"text": "x"}, timeout_s=2.0)
+    with pytest.raises(notify.WebhookError):
+        notify.post_webhook("https://169.254.169.254/latest", {"text": "x"}, timeout_s=2.0)
+
+
+def test_post_webhook_pins_and_rechecks_the_ip(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Defence-in-depth against DNS rebinding: even if resolve() handed back a private pinned IP,
+    # open_tcp re-checks the pinned address and refuses to connect to it.
+    from pqcheckup.models import ResolvedTarget
+
+    poisoned = ResolvedTarget(host="rebind.example", ip="169.254.169.254", port=443)
+    monkeypatch.setattr(notify, "resolve", lambda *a, **k: poisoned)
+    with pytest.raises(notify.WebhookError):
+        notify.post_webhook("https://rebind.example/hook", {"text": "x"}, timeout_s=2.0)
+
+
 def test_grade_change_payload_carries_slack_and_discord_text() -> None:
     p = notify.grade_change_payload(
         "example.org",
@@ -73,7 +99,7 @@ def test_subscribe_with_unreachable_webhook_creates_nothing(
     web: Web, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def boom(url: str, payload: dict, **kw: object) -> None:
-        raise notify.WebhookError("We could not reach that webhook.")
+        raise notify.WebhookDeliveryError("the webhook did not accept the message")
 
     monkeypatch.setattr(notify, "post_webhook", boom)
     resp = web.post(
@@ -81,7 +107,9 @@ def test_subscribe_with_unreachable_webhook_creates_nothing(
         {"domain": "example.org", "port": "443", "webhook_url": "https://hooks.slack.com/nope"},
     )
     assert resp.status_code == 400
-    assert "could not reach" in resp.text
+    # The specific delivery outcome is not leaked back (no oracle); a generic message is shown.
+    assert "deliver a confirmation" in resp.text
+    assert "did not accept" not in resp.text
     assert web.ctx.db.count_active_watches() == 0
 
 
