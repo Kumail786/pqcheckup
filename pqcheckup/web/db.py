@@ -27,7 +27,7 @@ from pqcheckup.models import utc_timestamp
 
 __all__ = ["Database", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _MIGRATIONS: dict[int, tuple[str, ...]] = {
     1: (
@@ -74,6 +74,20 @@ _MIGRATIONS: dict[int, tuple[str, ...]] = {
         "CREATE TABLE IF NOT EXISTS rate_events(bucket TEXT, key TEXT, ts REAL)",
         "CREATE INDEX IF NOT EXISTS rate_idx ON rate_events(bucket, key, ts)",
         "CREATE TABLE IF NOT EXISTS events(type TEXT, ref TEXT, ts TEXT)",
+    ),
+    2: (
+        """CREATE TABLE IF NOT EXISTS watches(
+            id TEXT PRIMARY KEY,
+            target TEXT NOT NULL,
+            ssh INTEGER NOT NULL DEFAULT 0,
+            options_json TEXT NOT NULL,
+            webhook_url TEXT NOT NULL,
+            last_grade TEXT,
+            last_checked_at TEXT,
+            created_at TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1,
+            fail_count INTEGER NOT NULL DEFAULT 0)""",
+        "CREATE INDEX IF NOT EXISTS watches_due ON watches(active, last_checked_at)",
     ),
 }
 
@@ -140,6 +154,20 @@ class LeadRow:
     message: str
     scan_id: str
     consent: bool
+
+
+@dataclass(frozen=True)
+class WatchRow:
+    id: str
+    target: str
+    ssh: bool
+    options_json: str
+    webhook_url: str
+    last_grade: str | None
+    last_checked_at: str | None
+    created_at: str
+    active: bool
+    fail_count: int
 
 
 def _like_escape(text: str) -> str:
@@ -527,6 +555,102 @@ class Database:
         with self.connect() as conn:
             return conn.execute(
                 "DELETE FROM optout_tokens WHERE created_at < ?", (cutoff,)
+            ).rowcount
+
+    # ------------------------------------------------------------------ watches
+    def create_watch(
+        self,
+        *,
+        watch_id: str,
+        target: str,
+        ssh: bool,
+        options_json: str,
+        webhook_url: str,
+        created_at: str,
+    ) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO watches(id, target, ssh, options_json, webhook_url, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (watch_id, target, int(ssh), options_json, webhook_url, created_at),
+            )
+
+    def _watch_from_row(self, row: tuple[object, ...]) -> WatchRow:
+        return WatchRow(
+            id=str(row[0]),
+            target=str(row[1]),
+            ssh=bool(row[2]),
+            options_json=str(row[3]),
+            webhook_url=str(row[4]),
+            last_grade=row[5] if row[5] is None else str(row[5]),
+            last_checked_at=row[6] if row[6] is None else str(row[6]),
+            created_at=str(row[7]),
+            active=bool(row[8]),
+            fail_count=int(row[9]),
+        )
+
+    def get_watch(self, watch_id: str) -> WatchRow | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT id, target, ssh, options_json, webhook_url, last_grade, last_checked_at,"
+                " created_at, active, fail_count FROM watches WHERE id = ?",
+                (watch_id,),
+            ).fetchone()
+        return self._watch_from_row(row) if row else None
+
+    def count_active_watches(self, target: str | None = None) -> int:
+        sql = "SELECT COUNT(*) FROM watches WHERE active = 1"
+        params: tuple[object, ...] = ()
+        if target is not None:
+            sql += " AND target = ?"
+            params = (target,)
+        with self.connect() as conn:
+            return int(conn.execute(sql, params).fetchone()[0])
+
+    def due_watches(self, cutoff: str, limit: int) -> list[WatchRow]:
+        """Active watches never checked, or last checked before ``cutoff`` (oldest first)."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, target, ssh, options_json, webhook_url, last_grade, last_checked_at,"
+                " created_at, active, fail_count FROM watches WHERE active = 1"
+                " AND (last_checked_at IS NULL OR last_checked_at < ?)"
+                " ORDER BY last_checked_at IS NOT NULL, last_checked_at LIMIT ?",
+                (cutoff, limit),
+            ).fetchall()
+        return [self._watch_from_row(r) for r in rows]
+
+    def record_watch_check(self, watch_id: str, grade: str | None, checked_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE watches SET last_grade = ?, last_checked_at = ?, fail_count = 0"
+                " WHERE id = ?",
+                (grade, checked_at, watch_id),
+            )
+
+    def bump_watch_fail(self, watch_id: str, max_fails: int) -> None:
+        """Count one webhook failure; deactivate the watch once it reaches ``max_fails``."""
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE watches SET fail_count = fail_count + 1,"
+                " active = CASE WHEN fail_count + 1 >= ? THEN 0 ELSE active END WHERE id = ?",
+                (max_fails, watch_id),
+            )
+
+    def deactivate_watch(self, watch_id: str) -> bool:
+        with self.connect() as conn:
+            return (
+                conn.execute(
+                    "UPDATE watches SET active = 0 WHERE id = ? AND active = 1", (watch_id,)
+                ).rowcount
+                > 0
+            )
+
+    def delete_watches_for_domain(self, domain: str) -> int:
+        """Remove watches whose target host is ``domain`` (used by opt-out)."""
+        like = f"{_like_escape(domain)}:%"
+        with self.connect() as conn:
+            return conn.execute(
+                "DELETE FROM watches WHERE target LIKE ? ESCAPE '\\'", (like,)
             ).rowcount
 
     # ------------------------------------------------------------------ events

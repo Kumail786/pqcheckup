@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}You're watching this site · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="band page-head" aria-labelledby="watch-thanks-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Monitoring</span><span>Watch set up</span></p>
+    <h1 class="display" id="watch-thanks-title">You're watching this site</h1>
+    <p class="lede">We just sent a confirmation to your webhook. If it arrived, you're all set.</p>
+  </div>
+</section>
+
+<section class="band band-2" aria-label="What happens next">
+  <div class="frame">
+    <div class="two-col two-col-rev">
+      <div class="aside-col">
+        <span class="section-label">What happens</span>
+        <ol class="steps">
+          <li class="is-done"><div><b>Confirmation sent</b><span>Check your Slack, Discord or endpoint for our message.</span></div></li>
+          <li class="is-current"><div><b>We re-check the site</b><span>On our own schedule, with the same check.</span></div></li>
+          <li><div><b>You hear on a change</b><span>A message when the grade moves.</span></div></li>
+        </ol>
+      </div>
+      <div class="form-panel done-panel">
+        <h2>Didn't get the message?</h2>
+        <p>Double-check the webhook URL and that it accepts incoming messages, then <a href="/watch">set the watch up again</a>.</p>
+        <p>To stop a watch, use the link in the confirmation message. Meanwhile you can <a href="/">check another website</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

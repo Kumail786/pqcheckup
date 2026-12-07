@@ -47,6 +47,8 @@ Tests: `.venv/bin/pytest tests/web -m "not integration"` (fakes only) and `.venv
 | `PQCHECKUP_RATE_UPLOAD_HOUR` / `PQCHECKUP_RATE_FORM_HOUR` | `5` / `5` | Per IP |
 | `PQCHECKUP_MAX_UPLOAD_MB` | `20` | Zip size limit; `/code` body limit is this plus 1 MB, everything else 16 KB |
 | `PQCHECKUP_RESULT_RETENTION_DAYS` / `PQCHECKUP_CODE_RETENTION_HOURS` | `90` / `24` | Cleanup runs every 10 minutes |
+| `PQCHECKUP_MONITOR_ENABLED` | on | Re-check watched sites and alert their webhook on a grade change (runs in the cleanup thread) |
+| `PQCHECKUP_MAX_WATCHES` | `500` | Cap on active watches across the service |
 | `PQCHECKUP_CODE_MEMORY_MB` | `384` | Address-space cap of the code-scan child process (Linux only; `0` = no cap) |
 | `PQCHECKUP_TRUST_PROXY` | `none` | `fly` trusts `Fly-Client-IP`; `local` trusts the last `X-Forwarded-For` entry from a reverse proxy on a loopback or private address (Caddy on our own server); any other header is ignored |
 | `PQCHECKUP_CONTACT_EMAIL` | empty | Required in production (security.txt, about page) |

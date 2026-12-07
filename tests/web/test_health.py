@@ -155,6 +155,7 @@ def test_db_schema_and_migrations(web: Web) -> None:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
         version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
-    assert {"scans", "leads", "blocklist", "optout_tokens", "rate_events", "events"} <= tables
-    assert mode == "wal" and version == 1
-    assert web.ctx.db.migrate() == 1  # idempotent
+    expected = {"scans", "leads", "blocklist", "optout_tokens", "rate_events", "events", "watches"}
+    assert expected <= tables
+    assert mode == "wal" and version == 2
+    assert web.ctx.db.migrate() == 2  # idempotent

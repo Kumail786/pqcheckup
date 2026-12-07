@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Watch a site for post-quantum changes · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="band page-head" aria-labelledby="watch-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Monitoring</span><span>Webhook alerts</span><span>Free</span></p>
+    <h1 class="display" id="watch-title">Watch a site</h1>
+    <p class="lede">We re-check the site for you and send a message to your webhook if its post-quantum grade changes.</p>
+  </div>
+</section>
+
+<section class="band band-2" aria-label="Set up a watch">
+  <div class="frame">
+    <div class="two-col two-col-rev">
+      <div class="aside-col">
+        <span class="section-label">How it works</span>
+        <ol class="steps">
+          <li><div><b>You give a webhook</b><span>A Slack, Discord or any incoming-webhook URL.</span></div></li>
+          <li><div><b>We confirm it</b><span>One message now, so you know it reaches you.</span></div></li>
+          <li><div><b>We re-check the site</b><span>On our own schedule, with the same check you just ran.</span></div></li>
+          <li><div><b>You hear only on a change</b><span>A message when the grade moves, with a link to stop.</span></div></li>
+        </ol>
+        <p class="small muted aside-note">We keep only the site address and your webhook URL, until you stop the watch. See the <a href="/privacy">privacy notice</a>.</p>
+      </div>
+
+      <form class="form-panel" method="post" action="/watch">
+        <h2>Watch for changes</h2>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if error %}
+        <div class="alert alert-error" role="alert"><p>{{ error }}</p></div>
+        {% endif %}
+        <div class="field">
+          <label for="domain">Website</label>
+          <input id="domain" name="domain" type="text" inputmode="url" maxlength="300" required
+                 autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="example.com" value="{{ domain }}">
+        </div>
+        <div class="field">
+          <label for="webhook_url">Webhook URL</label>
+          <input id="webhook_url" name="webhook_url" type="url" inputmode="url" maxlength="2000" required
+                 placeholder="https://hooks.slack.com/services/…" value="{{ webhook_url }}">
+          <p class="small muted">Slack: Incoming Webhooks. Discord: Server Settings → Integrations → Webhooks. Or any endpoint that accepts a JSON POST.</p>
+        </div>
+        <label class="check"><input type="checkbox" name="ssh" value="on"> <span>Also include the SSH server on port 22 (only if you own this host or are authorized to test it).</span></label>
+        <button class="btn btn-primary" type="submit">{{ ui.icon("bell") }} Watch for changes</button>
+        <p class="small muted">Only watch hosts you own or are authorized to test.</p>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

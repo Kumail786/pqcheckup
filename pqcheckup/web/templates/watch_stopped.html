@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Watch stopped · Post-Quantum Checkup{% endblock %}
+{% block content %}
+<section class="band page-head" aria-labelledby="watch-stop-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Monitoring</span><span>Unsubscribe</span></p>
+    {% if stopped %}
+    <h1 class="display" id="watch-stop-title">Watch stopped</h1>
+    <p class="lede">We won't check this site or message your webhook again.</p>
+    {% else %}
+    <h1 class="display" id="watch-stop-title">Nothing to stop</h1>
+    <p class="lede">This watch was already stopped, or the link is no longer valid. Either way, no more messages will be sent for it.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="band band-2" aria-label="Next steps">
+  <div class="frame">
+    <div class="form-panel done-panel">
+      <p>You can <a href="/">check a website</a> or <a href="/watch">watch a different site</a> whenever you like.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -45,8 +45,9 @@ from pqcheckup.models import (
     TargetSpec,
 )
 from pqcheckup.ports import ScannerPort
+from pqcheckup.web import notify
 from pqcheckup.web.config import Settings
-from pqcheckup.web.db import Database, ScanRow, iso_at, parse_iso
+from pqcheckup.web.db import Database, ScanRow, WatchRow, iso_at, parse_iso
 from pqcheckup.web.isolation import ChildOutcome, run_code_scan, run_isolated, strip_source_text
 from pqcheckup.web.security import log_ref
 
@@ -95,6 +96,11 @@ MSG_CODE_TOO_LARGE = (
     "Try a smaller zip, or leave out tests and vendored folders."
 )
 MSG_INTERRUPTED = "interrupted, please rescan"
+
+
+def _split_target(target: str) -> tuple[str, int]:
+    host, _, port = target.rpartition(":")
+    return (host or target), (int(port) if port.isdigit() else 443)
 
 
 def new_scan_id() -> str:
@@ -653,6 +659,120 @@ class JobManager:
                     log.info("cleanup: %s", counts)
             except Exception:
                 log.exception("cleanup pass failed")
+            try:
+                mon = self.monitor_once()
+                if any(mon.values()):
+                    log.info("monitor: %s", mon)
+            except Exception:
+                log.exception("monitor pass failed")
+
+    # ------------------------------------------------------------------ monitoring
+    def _scan_now(self, spec: TargetSpec, options: ScanOptions) -> EndpointResult | None:
+        """Run one endpoint scan to completion, honouring the hard budget. ``None`` on timeout.
+
+        Used by monitoring re-checks: the result is not persisted as a scan row (we keep only the
+        watch's last grade, never retained scan-subject data).
+        """
+        holder: dict[str, object] = {}
+
+        def work() -> None:
+            try:
+                holder["result"] = self.scanner.scan_endpoint(spec, options, None)
+            except BaseException as exc:
+                holder["error"] = exc
+
+        worker = threading.Thread(target=work, name="pqcheckup-monitor-scan", daemon=True)
+        worker.start()
+        worker.join(self.settings.endpoint_hard_budget_s)
+        if worker.is_alive():
+            return None
+        if "error" in holder:
+            raise holder["error"]  # type: ignore[misc]
+        result = holder.get("result")
+        return result if isinstance(result, EndpointResult) else None
+
+    def _nearest_deadline(self, report: Report) -> str | None:
+        limit = self.settings.deadline_alert_days
+        upcoming = [
+            d
+            for d in report.deadlines
+            if 0 < d.days_remaining <= limit and d.verification == "primary"
+        ]
+        if not upcoming:
+            return None
+        soonest = min(upcoming, key=lambda d: d.days_remaining)
+        return f"{soonest.title} in {soonest.days_remaining} day" + (
+            "" if soonest.days_remaining == 1 else "s"
+        )
+
+    def _recheck_watch(self, watch: WatchRow) -> tuple[str, str | None] | None:
+        """Re-scan a watched endpoint. Returns ``(grade, nearest_deadline)`` or ``None`` on a scan
+        failure (blocked, unresolved, timed out), so the caller leaves the watch untouched."""
+        spec = TargetSpec(*_split_target(watch.target))
+        options = self.options_of_json(watch.options_json)
+        try:
+            ep = self._scan_now(spec, options)
+        except (BlockedAddress, ResolutionError, InvalidTarget):
+            return None
+        except Exception:
+            log.exception("monitor re-scan of a watch failed")
+            return None
+        if ep is None or _blocked_error(ep):
+            return None
+        report = self.scanner.build_report([ep], None, options, scan_id=new_scan_id())
+        return report.summary.overall_grade.value, self._nearest_deadline(report)
+
+    def options_of_json(self, options_json: str) -> ScanOptions:
+        try:
+            data = json.loads(options_json)
+            if isinstance(data, dict):
+                return serialization.from_dict(ScanOptions, data)
+        except (TypeError, ValueError):
+            log.warning("a watch has unreadable options")
+        return ScanOptions()
+
+    def monitor_once(self) -> dict[str, int]:
+        """Re-check watches that are due, alerting their webhook when the grade changes.
+
+        The first check of a watch only records a baseline grade (no alert); later checks alert on
+        any change. A webhook that keeps failing is counted down and eventually deactivated.
+        """
+        if not self.settings.monitor_enabled:
+            return {}
+        now = self.clock()
+        cutoff = iso_at(now - self.settings.monitor_interval_s)
+        due = self.db.due_watches(cutoff, self.settings.monitor_batch)
+        checked = alerts = 0
+        base = self.settings.public_url
+        for watch in due:
+            outcome = self._recheck_watch(watch)
+            if outcome is None:
+                continue  # transient failure: try again next pass, do not touch last_checked
+            grade, deadline = outcome
+            checked += 1
+            host = _split_target(watch.target)[0]
+            if watch.last_grade is not None and grade != watch.last_grade:
+                payload = notify.grade_change_payload(
+                    host,
+                    watch.last_grade,
+                    grade,
+                    result_url=base,
+                    stop_url=f"{base}/watch/{watch.id}/stop",
+                    deadline=deadline,
+                )
+                try:
+                    notify.post_webhook(
+                        watch.webhook_url,
+                        payload,
+                        timeout_s=self.settings.webhook_timeout_s,
+                        allow_private=self.settings.allow_private_targets,
+                    )
+                    alerts += 1
+                except notify.WebhookError:
+                    self.db.bump_watch_fail(watch.id, self.settings.webhook_max_fails)
+                    continue  # leave last_grade/last_checked so the change still alerts next pass
+            self.db.record_watch_check(watch.id, grade, iso_at(self.clock()))
+        return {"watches_checked": checked, "watch_alerts": alerts}
 
     # ------------------------------------------------------------------ helpers for routes
     def load_report(self, row: ScanRow) -> Report | None:

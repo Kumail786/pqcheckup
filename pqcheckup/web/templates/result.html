@@ -170,6 +170,22 @@
             <button type="button" class="btn btn-small" data-copy-target="badge-html" hidden>{{ ui.icon("copy") }} Copy</button>
           </div>
         </section>
+
+        <section class="rail-card watch-card" aria-labelledby="watch-title">
+          <h2 id="watch-title">Watch this site</h2>
+          <p>Get a message in Slack, Discord or any webhook if {{ spec.host }}'s grade changes. We re-check it for you.</p>
+          <form method="post" action="/watch">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="domain" value="{{ spec.host }}">
+            <input type="hidden" name="port" value="{{ spec.port }}">
+            {% if row.ssh %}<input type="hidden" name="ssh" value="on">{% endif %}
+            <label class="label" for="watch-webhook">Webhook URL</label>
+            <input id="watch-webhook" name="webhook_url" type="url" inputmode="url" maxlength="2000" required
+                   placeholder="https://hooks.slack.com/services/…" aria-describedby="watch-note">
+            <button class="btn btn-small btn-primary" type="submit">{{ ui.icon("bell") }} Watch for changes</button>
+          </form>
+          <p id="watch-note" class="small muted">We send one confirmation now to check it works, then only when the grade moves. Stop anytime from the link in that message. We keep only the site and your webhook (<a href="/privacy">privacy</a>).</p>
+        </section>
       </aside>
 
       <section class="report-sheet" aria-labelledby="downloads-title">

@@ -102,5 +102,6 @@ def apply_optout(db: Database, domain: str, now: float, *, method: str = "well-k
         method=method,
     )
     deleted = db.delete_scans_for_domain(domain)
+    db.delete_watches_for_domain(domain)
     db.optout_delete(domain)
     return deleted

@@ -73,6 +73,8 @@ class Settings:
     code_memory_mb: int = 384
     result_retention_days: int = 90
     code_retention_hours: int = 24
+    monitor_enabled: bool = True
+    max_watches: int = 500
     trust_proxy: str = "none"
     contact_email: str = ""
     # Optional https payment link (e.g. a hosted checkout page) shown after an audit request.
@@ -84,6 +86,12 @@ class Settings:
     # Not environment-driven; tests shorten them.
     cleanup_interval_s: float = 600.0
     endpoint_hard_budget_s: float = 90.0
+    # Monitoring: per-watch re-check cadence, watches processed per pass, webhook limits.
+    monitor_interval_s: float = 86400.0
+    monitor_batch: int = 5
+    deadline_alert_days: int = 30
+    webhook_timeout_s: float = 6.0
+    webhook_max_fails: int = 5
     # Wall-clock kill limit for one code-scan child: the 120 s engine budget plus a grace period.
     code_hard_limit_s: float = 135.0
     dns_precheck_timeout_s: float = 3.0
@@ -152,6 +160,8 @@ class Settings:
             code_memory_mb=_int(env, "PQCHECKUP_CODE_MEMORY_MB", 384),
             result_retention_days=_int(env, "PQCHECKUP_RESULT_RETENTION_DAYS", 90, minimum=1),
             code_retention_hours=_int(env, "PQCHECKUP_CODE_RETENTION_HOURS", 24, minimum=1),
+            monitor_enabled=_bool(env, "PQCHECKUP_MONITOR_ENABLED", True),
+            max_watches=_int(env, "PQCHECKUP_MAX_WATCHES", 500, minimum=1),
             trust_proxy=trust,
             contact_email=env.get("PQCHECKUP_CONTACT_EMAIL", "").strip(),
             audit_checkout_url=env.get("PQCHECKUP_AUDIT_CHECKOUT_URL", "").strip(),
