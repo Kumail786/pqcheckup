@@ -18,7 +18,7 @@
         <span class="label" id="toc-title">On this page</span>
         <ol>
           <li><a href="#store">What we store</a></li>
-          <li><a href="#cookies">Cookies and tracking</a></li>
+          <li><a href="#cookies">Cookies and analytics</a></li>
           <li><a href="#ip">Raw IP addresses</a></li>
           <li><a href="#sharing">Who else sees it</a></li>
           <li><a href="#choices">Your choices</a></li>
@@ -39,19 +39,20 @@
               <tr><td>What you enter in the audit form</td><td>To reply about an audit</td><td>Until you ask us to delete it</td></tr>
               <tr><td>A site you ask us to watch, and the webhook URL you give</td><td>To alert you when its grade changes</td><td>Until you stop the watch</td></tr>
               <tr><td>Anonymous counts (scans, views, downloads)</td><td>To improve the service</td><td>No personal data</td></tr>
+              <tr><td>An aggregate count of visits per country (from your IP, in memory; the IP is discarded)</td><td>To see where interest comes from</td><td>No personal data</td></tr>
             </tbody>
           </table>
           </div>
         </section>
 
         <section id="cookies" aria-labelledby="h-cookies">
-          <h2 id="h-cookies"><span class="n">02</span>Cookies and tracking</h2>
-          <p>We set one cookie, <code>pqck_csrf</code>, which protects our forms against cross-site attacks. We use no analytics, advertising or tracking cookies, no third-party scripts and no third-party fonts.</p>
+          <h2 id="h-cookies"><span class="n">02</span>Cookies and analytics</h2>
+          <p>We set one cookie, <code>pqck_csrf</code>, which protects our forms against cross-site attacks. We also keep one aggregate statistic: a count of visits per country. We look up an approximate country from your IP address in memory, using the <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a> database held on our own server, and add one to that country's running total. We never store your IP or anything that links a visit back to you, and no IP is sent to any third party.</p>
         </section>
 
         <section id="ip" aria-labelledby="h-ip">
           <h2 id="h-ip"><span class="n">03</span>Raw IP addresses</h2>
-          <p>We do not store raw IP addresses or write them to our logs. Our logs record the page, the response code and the time taken.</p>
+          <p>We do not store raw IP addresses or write them to our logs. We read your IP in memory to apply rate limits and to count your country, as described above, then discard it. Our logs record the page, the response code and the time taken.</p>
         </section>
 
         <section id="sharing" aria-labelledby="h-sharing">

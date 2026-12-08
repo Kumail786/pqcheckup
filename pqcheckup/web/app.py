@@ -32,9 +32,11 @@ from pqcheckup.web import (
 from pqcheckup.web.config import Settings
 from pqcheckup.web.context import AppContext, build_env, get_ctx
 from pqcheckup.web.db import Database
+from pqcheckup.web.geo import load_resolver
 from pqcheckup.web.jobs import EngineScanner, JobManager
 from pqcheckup.web.security import (
     BodyLimitMiddleware,
+    GeoCountMiddleware,
     RequestLogMiddleware,
     SecurityHeadersMiddleware,
     WebError,
@@ -145,6 +147,9 @@ def create_app(settings: Settings | None = None, *, scanner: ScannerPort | None 
         production=settings.is_production,
         render_error=ctx.render_error_html,
     )
+    resolver = load_resolver() if settings.geo_enabled else None
+    if resolver is not None:
+        app.add_middleware(GeoCountMiddleware, resolver=resolver, db=ctx.db, settings=settings)
     app.add_middleware(RequestLogMiddleware)
     return app
 

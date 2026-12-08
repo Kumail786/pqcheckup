@@ -1,5 +1,5 @@
 /* Post-Quantum Checkup: result polling, copy buttons and the zip drop zone.
-   Progressive enhancement only: every page works without this file. No third-party code, no tracking. */
+   Progressive enhancement only: every page works without this file. No third-party code, no client-side tracking. */
 (function () {
   "use strict";
 

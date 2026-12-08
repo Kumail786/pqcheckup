@@ -164,7 +164,8 @@ def test_db_schema_and_migrations(web: Web) -> None:
         "events",
         "watches",
         "graphs",
+        "country_hits",
     }
     assert expected <= tables
-    assert mode == "wal" and version == 3
-    assert web.ctx.db.migrate() == 3  # idempotent
+    assert mode == "wal" and version == 4
+    assert web.ctx.db.migrate() == 4  # idempotent

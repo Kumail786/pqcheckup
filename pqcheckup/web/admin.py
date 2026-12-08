@@ -183,6 +183,12 @@ def _stats(db: Database, out: TextIO) -> None:
             print(f"  {key:<20} {n}", file=out)
     print(f"leads total          {len(db.list_leads())}", file=out)
     print(f"blocklisted domains  {len(db.blocklist_list())}", file=out)
+    hits = db.country_hits()
+    if hits:
+        total = sum(h.hits for h in hits)
+        print(f"visits by country (aggregate, {total} total)", file=out)
+        for h in hits:
+            print(f"  {h.country:<4} {h.hits}", file=out)
 
 
 def _purge(db: Database, domain: str | None, out: TextIO) -> None:

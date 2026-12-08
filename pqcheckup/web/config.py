@@ -78,6 +78,7 @@ class Settings:
     # Connection-graph scans (the site plus the external origins its page loads).
     graph_enabled: bool = True
     max_graph_origins: int = 12
+    geo_enabled: bool = True
     trust_proxy: str = "none"
     contact_email: str = ""
     # Optional https payment link (e.g. a hosted checkout page) shown after an audit request.
@@ -171,6 +172,7 @@ class Settings:
             monitor_enabled=_bool(env, "PQCHECKUP_MONITOR_ENABLED", True),
             graph_enabled=_bool(env, "PQCHECKUP_GRAPH_ENABLED", True),
             max_graph_origins=_int(env, "PQCHECKUP_MAX_GRAPH_ORIGINS", 12, minimum=1),
+            geo_enabled=_bool(env, "PQCHECKUP_GEO_ENABLED", True),
             max_watches=_int(env, "PQCHECKUP_MAX_WATCHES", 500, minimum=1),
             trust_proxy=trust,
             contact_email=env.get("PQCHECKUP_CONTACT_EMAIL", "").strip(),

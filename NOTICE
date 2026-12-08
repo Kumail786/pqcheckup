@@ -16,3 +16,14 @@ the SIL Open Font License, Version 1.1 (licence text next to the font files):
 - JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors
   (https://github.com/JetBrains/JetBrainsMono). File: OFL-JetBrainsMono.txt
 The WOFF2 files are the unmodified latin subsets served by Google Fonts.
+
+---
+
+This product includes the DB-IP IP-to-Country Lite database
+(pqcheckup/web/data/dbip-country-lite.mmdb.gz), used to derive an approximate
+country from a request IP in memory for an aggregate visit count. The raw IP is
+never stored or sent anywhere.
+
+  IP Geolocation by DB-IP (https://db-ip.com)
+
+Licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).

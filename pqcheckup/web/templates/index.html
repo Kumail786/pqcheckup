@@ -63,8 +63,7 @@
         </form>
         <ul class="trust-row">
           <li>{{ ui.icon("check") }} No sign-up</li>
-          <li>{{ ui.icon("check") }} No trackers</li>
-          <li>{{ ui.icon("check") }} Nothing third-party</li>
+          <li>{{ ui.icon("check") }} No third-party scripts</li>
           <li>{{ ui.icon("check") }} Open source</li>
         </ul>
         <p class="fine-links">We send standard handshakes and one HEAD request. Nothing on your server changes. <a href="/about">What we check</a> · <a href="/terms">Terms</a></p>
@@ -338,7 +337,7 @@
             <li>Website results: unlisted links, deleted after {{ site.result_retention_days }} days.</li>
             <li>Code uploads: read in place, never run, deleted when the check ends. Results list file names, line numbers and the rule that matched, never your code, and are deleted after {{ site.code_retention_hours }} hours.</li>
             <li>IP addresses: only as keyed hashes for rate limiting, deleted after 24 hours.</li>
-            <li>One cookie, which protects our forms. No trackers or analytics.</li>
+            <li>One cookie, which protects our forms. We keep an aggregate count of visits by country; your IP is read in memory, then discarded, never stored.</li>
           </ul>
         </div>
       </details>

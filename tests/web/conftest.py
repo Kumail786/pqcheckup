@@ -442,6 +442,7 @@ def base_settings(tmp_path: Path) -> Settings:
         rate_target_day=1000,
         rate_upload_hour=1000,
         rate_form_hour=1000,
+        geo_enabled=False,
     )
 
 

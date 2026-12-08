@@ -25,9 +25,9 @@ from typing import Any
 
 from pqcheckup.models import utc_timestamp
 
-__all__ = ["Database", "GraphRow", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
+__all__ = ["CountryHit", "Database", "GraphRow", "LeadRow", "ScanRow", "iso_at", "parse_iso"]
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 _MIGRATIONS: dict[int, tuple[str, ...]] = {
     1: (
@@ -105,6 +105,16 @@ _MIGRATIONS: dict[int, tuple[str, ...]] = {
             created_at TEXT NOT NULL,
             finished_at TEXT)""",
         "CREATE INDEX IF NOT EXISTS graphs_active ON graphs(state, created_at)",
+    ),
+    4: (
+        # Aggregate visitor-country tally. One row per ISO 3166-1 alpha-2 code with a running
+        # count. No IP or per-visitor record is stored: the app derives the country from the
+        # request IP in memory (see geo.py) and keeps only the total.
+        """CREATE TABLE IF NOT EXISTS country_hits(
+            country TEXT PRIMARY KEY,
+            hits INTEGER NOT NULL DEFAULT 0,
+            first_seen TEXT NOT NULL,
+            last_seen TEXT NOT NULL)""",
     ),
 }
 
@@ -203,6 +213,18 @@ class WatchRow:
     created_at: str
     active: bool
     fail_count: int
+
+
+@dataclass(frozen=True)
+class CountryHit:
+    country: str
+    hits: int
+    first_seen: str
+    last_seen: str
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> CountryHit:
+        return cls(**dict(row))
 
 
 def _like_escape(text: str) -> str:
@@ -801,3 +823,24 @@ class Database:
         with self.connect() as conn:
             rows = conn.execute(sql, args).fetchall()
         return {str(r["type"]): int(r["n"]) for r in rows}
+
+    # ------------------------------------------------------------------ country tally
+    def bump_country(self, country: str, *, at: str) -> None:
+        """Increment the aggregate hit count for one ISO country code. No IP is stored."""
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT INTO country_hits(country, hits, first_seen, last_seen)"
+                " VALUES (?, 1, ?, ?)"
+                " ON CONFLICT(country) DO UPDATE SET"
+                " hits = hits + 1, last_seen = excluded.last_seen",
+                (country, at, at),
+            )
+
+    def country_hits(self) -> list[CountryHit]:
+        """Every country's running hit count, most hits first."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT country, hits, first_seen, last_seen FROM country_hits"
+                " ORDER BY hits DESC, country"
+            ).fetchall()
+        return [CountryHit.from_row(r) for r in rows]

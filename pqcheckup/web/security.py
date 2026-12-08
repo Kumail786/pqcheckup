@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import ipaddress
@@ -29,6 +30,7 @@ import secrets
 import time
 import unicodedata
 from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -36,7 +38,12 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from pqcheckup.models import utc_timestamp
 from pqcheckup.web.config import Settings
+
+if TYPE_CHECKING:
+    from pqcheckup.web.db import Database
+    from pqcheckup.web.geo import GeoResolver
 
 __all__ = [
     "CSP",
@@ -418,3 +425,51 @@ class RequestLogMiddleware:
             log.info(
                 "%s %s %d %.0fms", scope.get("method"), _route_template(scope), status, elapsed_ms
             )
+
+
+class GeoCountMiddleware:
+    """Count one aggregate hit per page request, by country derived from the IP in memory.
+
+    Static assets, the health check, the status API and well-known paths are skipped. The raw IP
+    is never stored: only :meth:`Database.bump_country` runs, keeping a per-country total. A
+    lookup or write failure never affects the response.
+    """
+
+    _SKIP_PREFIXES = ("/static", "/api", "/.well-known")
+    _SKIP_EXACT = frozenset({"/healthz", "/robots.txt", "/favicon.ico"})
+
+    def __init__(
+        self, app: ASGIApp, *, resolver: GeoResolver, db: Database, settings: Settings
+    ) -> None:
+        self.app = app
+        self.resolver = resolver
+        self.db = db
+        self.settings = settings
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        status = 500
+
+        async def capture(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = int(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, capture)
+        finally:
+            with contextlib.suppress(Exception):
+                self._count(scope, status)
+
+    def _count(self, scope: Scope, status: int) -> None:
+        if scope.get("method") not in ("GET", "POST") or status >= 500:
+            return
+        path = scope.get("path", "")
+        if path in self._SKIP_EXACT or path.startswith(self._SKIP_PREFIXES):
+            return
+        country = self.resolver.country(client_ip(Request(scope), self.settings))
+        if country:
+            self.db.bump_country(country, at=utc_timestamp())
