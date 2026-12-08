@@ -89,9 +89,7 @@ def test_unreachable_origin_is_not_counted_against_pq(monkeypatch: pytest.Monkey
 
 
 def test_no_html_means_only_the_primary(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        graph, "scan_endpoints", _fake_scan({"example.com": KexStatus.PQ_DEFAULT})
-    )
+    monkeypatch.setattr(graph, "scan_endpoints", _fake_scan({"example.com": KexStatus.PQ_DEFAULT}))
     monkeypatch.setattr(graph, "build_report", _fake_report({"example.com:443": "A"}))
     g = graph.scan_connection_graph("example.com", ScanOptions(), html_fetcher=lambda h, o: "")
     assert g.origins == []

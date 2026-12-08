@@ -397,9 +397,7 @@ class Web:
         assert match, response.headers["location"]
         return match.group(2)
 
-    def graph(
-        self, domain: str = "example.org", *, csrf: bool = True, **kwargs: Any
-    ) -> Any:
+    def graph(self, domain: str = "example.org", *, csrf: bool = True, **kwargs: Any) -> Any:
         return self.post("/graph", {"domain": domain}, csrf=csrf, **kwargs)
 
     def graph_id(self, domain: str = "example.org", **kwargs: Any) -> str:

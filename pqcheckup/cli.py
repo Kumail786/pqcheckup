@@ -307,10 +307,7 @@ def print_graph(graph: ConnectionGraph, stream: TextIO) -> None:
     color = _use_color(stream)
     nodes = graph.nodes
     width = max((len(f"{n.host}:{n.port}") for n in nodes), default=0)
-    out = [
-        f"Post-Quantum Checkup {constants.VERSION}  "
-        f"connection graph for {graph.primary.host}"
-    ]
+    out = [f"Post-Quantum Checkup {constants.VERSION}  connection graph for {graph.primary.host}"]
     for n in nodes:
         name = f"{n.host}:{n.port}".ljust(width)
         tag = "3p " if n.third_party else "   "
@@ -347,9 +344,7 @@ def _run_graph(args: argparse.Namespace) -> int:
         ip_policy=IpPolicy.PUBLIC_ONLY if args.public_only else IpPolicy.ANY,
         include_snippets=False,
     )
-    graph = api.scan_connection_graph(
-        args.domain, options=options, max_origins=args.max_origins
-    )
+    graph = api.scan_connection_graph(args.domain, options=options, max_origins=args.max_origins)
     print_graph(graph, sys.stdout)
     if not any(n.reachable for n in graph.nodes):
         _err("nothing could be scanned: every target was unreachable or blocked")

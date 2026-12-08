@@ -79,9 +79,7 @@ def build_server() -> Any:
         Returns the primary site's grade, each referenced origin's grade, the weakest link, and the
         origins that are not post-quantum.
         """
-        return tools.check_connections(
-            domain, max_origins=max_origins, allow_private=allow_private
-        )
+        return tools.check_connections(domain, max_origins=max_origins, allow_private=allow_private)
 
     @server.tool()
     def check_code(path: str) -> dict[str, Any]:

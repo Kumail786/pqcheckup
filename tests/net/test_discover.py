@@ -85,5 +85,7 @@ def test_handles_empty_and_malformed_html() -> None:
 
 
 def test_ignores_bad_hosts() -> None:
-    html = '<script src="https://bad_host!/x.js"></script><script src="https://ok.net/y.js"></script>'
+    html = (
+        '<script src="https://bad_host!/x.js"></script><script src="https://ok.net/y.js"></script>'
+    )
     assert _hosts(extract_origins("example.com", html)) == ["ok.net"]

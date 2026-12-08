@@ -134,8 +134,9 @@ def test_check_connections_allow_private_opt_in(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(
         tools.api,
         "scan_connection_graph",
-        lambda domain, *, options=None, max_origins=12: captured.update(options=options)
-        or _fake_graph(),
+        lambda domain, *, options=None, max_origins=12: (
+            captured.update(options=options) or _fake_graph()
+        ),
     )
     tools.check_connections("intranet.local", allow_private=True)
     assert captured["options"].ip_policy == IpPolicy.ANY

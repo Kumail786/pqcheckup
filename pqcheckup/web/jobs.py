@@ -529,9 +529,7 @@ class JobManager:
             worker.start()
             worker.join(budget)
             if worker.is_alive():
-                log.warning(
-                    "graph %s exceeded the %.0f s hard budget", log_ref(graph_id), budget
-                )
+                log.warning("graph %s exceeded the %.0f s hard budget", log_ref(graph_id), budget)
                 self.db.fail_graph(
                     graph_id, MSG_TIMEOUT.format(s=int(budget)), iso_at(self.clock())
                 )
