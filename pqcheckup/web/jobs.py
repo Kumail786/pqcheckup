@@ -670,8 +670,13 @@ class JobManager:
         progress = _ThrottledProgress(self.db, scan_id, self.clock, PROGRESS_INTERVAL_S)
         try:
             self.db.set_running(scan_id)
-            report = self._code_report(scan_id, zip_path, label, options, progress)
-            progress.close()
+            try:
+                report = self._code_report(scan_id, zip_path, label, options, progress)
+            finally:
+                # Delete the upload before any result is written, so a scan that reads as
+                # finished never still has the user's code on disk.
+                progress.close()
+                self.discard_upload_dir(upload_dir)
             if isinstance(report, ChildOutcome):
                 self.db.fail_scan(
                     scan_id, self._code_failure(scan_id, report), iso_at(self.clock())
