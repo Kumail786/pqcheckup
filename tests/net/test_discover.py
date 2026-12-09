@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from pqcheckup.net.discover import DiscoveredOrigin, extract_origins, is_third_party
+from pqcheckup.net.discover import (
+    DiscoveredOrigin,
+    extract_origins,
+    is_third_party,
+    registrable_domain,
+)
 
 PAGE = """
 <html><head>
@@ -89,3 +94,64 @@ def test_ignores_bad_hosts() -> None:
         '<script src="https://bad_host!/x.js"></script><script src="https://ok.net/y.js"></script>'
     )
     assert _hosts(extract_origins("example.com", html)) == ["ok.net"]
+
+
+def test_dns_prefetch_only_origin_is_left_out() -> None:
+    # A dns-prefetch hint resolves a name but opens no TLS connection: nothing to grade.
+    html = (
+        '<link rel="dns-prefetch" href="//hint-only.example.net">'
+        '<script src="https://real.example.org/a.js"></script>'
+    )
+    assert _hosts(extract_origins("example.com", html)) == ["real.example.org"]
+
+
+def test_strongest_kind_wins_over_first_seen() -> None:
+    # Prefetched in <head>, then loaded as a script: it IS a connection, labelled "script".
+    html = (
+        '<link rel="dns-prefetch" href="//bat.vendor.com">'
+        '<script src="https://bat.vendor.com/bat.js"></script>'
+    )
+    (origin,) = extract_origins("example.com", html)
+    assert origin.source == "script"
+    assert origin.kinds == ("script", "dns-prefetch")
+
+
+def test_preconnect_and_preload_are_connections_with_their_own_labels() -> None:
+    html = (
+        '<link rel="preconnect dns-prefetch" href="https://pc.example.net">'
+        '<link rel="preload" as="script" href="https://pl.example.net/x.js">'
+        '<link rel="modulepreload" href="https://mp.example.net/m.js">'
+        '<link rel="preload" href="https://f.example.net/a.woff2">'
+    )
+    by_host = {o.host: o for o in extract_origins("example.com", html)}
+    assert by_host["pc.example.net"].source == "preconnect"
+    assert by_host["pc.example.net"].kinds == ("preconnect", "dns-prefetch")
+    assert by_host["pl.example.net"].source == "preload"
+    assert by_host["mp.example.net"].source == "preload"
+    assert by_host["f.example.net"].source == "font"
+
+
+def test_max_origins_counts_only_returned_origins() -> None:
+    hints = "".join(f'<link rel="dns-prefetch" href="//h{i}.net">' for i in range(20))
+    html = hints + '<script src="https://real.net/a.js"></script>'
+    assert _hosts(extract_origins("example.com", html, max_origins=5)) == ["real.net"]
+
+
+def test_third_party_uses_the_public_suffix_list() -> None:
+    # Multi-label public suffixes: last-two-labels would call all of these the same site.
+    assert is_third_party("limton.com.pk", "cdn.other.com.pk") is True
+    assert is_third_party("www.limton.com.pk", "static.limton.com.pk") is False
+    assert is_third_party("www.bbc.co.uk", "www.amazon.co.uk") is True
+    assert is_third_party("www.bbc.co.uk", "static.bbc.co.uk") is False
+    # Private-section suffixes: different github.io / cloudfront.net tenants are different sites.
+    assert is_third_party("alice.github.io", "bob.github.io") is True
+    assert is_third_party("d1.cloudfront.net", "d2.cloudfront.net") is True
+    assert registrable_domain("www.naheed.pk") == "naheed.pk"
+
+
+def test_registrable_domain_edge_cases() -> None:
+    assert registrable_domain("1.2.3.4") == "1.2.3.4"  # IP literal is its own site
+    assert registrable_domain("[2001:db8::1]") == "[2001:db8::1]"
+    assert registrable_domain("com.pk") == "com.pk"  # a bare public suffix
+    assert registrable_domain("WWW.Example.COM.") == "example.com"
+    assert is_third_party("1.2.3.4", "1.2.3.5") is True

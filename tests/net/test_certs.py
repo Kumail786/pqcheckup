@@ -165,9 +165,11 @@ def test_expired_leaf(
     openssl_bin: str, tmp_path: Path, ca: tuple[tuple[bytes, bytes], str]
 ) -> None:
     pair, ca_file = ca
-    now = datetime.now(UTC)
+    # Anchor to NOW (what _fetch measures days_remaining against), not the wall clock: a leaf
+    # dated from datetime.now() stops being "2 days before NOW" two days after NOW was written.
+    # NOW is in the past, so this leaf is also expired for the real-time TLS verification.
     leaf = pki.make_cert(
-        pair, "localhost", not_before=now - timedelta(days=30), not_after=now - timedelta(days=2)
+        pair, "localhost", not_before=NOW - timedelta(days=30), not_after=NOW - timedelta(days=2)
     )
     result = _fetch(openssl_bin, tmp_path, leaf, ca_file=ca_file)
     assert result.trusted is False

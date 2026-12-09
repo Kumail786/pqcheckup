@@ -130,7 +130,7 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="fine-print">We read the origins the page declares (scripts, styles, fonts, frames, preconnect hints, form targets) and follow one same-site redirect. We do not run JavaScript, so origins loaded only by dynamic code are not shown.</p>
+    <p class="fine-print">We read the origins the page declares (scripts, styles, fonts, images, frames, media, preconnect and preload hints, form targets) and follow up to two same-site redirects. DNS-prefetch hints are left out: they open no connection, so there is nothing to grade. We do not run JavaScript, so origins loaded only by dynamic code are not shown.</p>
 
     <div class="share-box">
       <span class="label">Share this result</span>

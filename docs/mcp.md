@@ -74,9 +74,10 @@ link, and which origins are not post-quantum.
 }
 ```
 
-`check_connections` reads the origins the HTML **declares** (scripts, styles, fonts, frames,
-preconnect hints, form targets) and follows one same-site redirect; it does not run JavaScript, so
-purely dynamic `fetch()` calls are out of scope.
+`check_connections` reads the origins the HTML **declares** (scripts, styles, fonts, images, frames,
+media, preconnect and preload hints, form targets) and follows up to two same-site redirects; it does
+not run JavaScript, so purely dynamic `fetch()` calls are out of scope. Origins named only in a
+`dns-prefetch` hint are left out: the hint opens no connection, so there is nothing to grade.
 
 ## Safety
 

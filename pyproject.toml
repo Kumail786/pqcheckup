@@ -29,7 +29,7 @@ classifiers = [
   "Topic :: Security :: Cryptography",
   "Typing :: Typed",
 ]
-dependencies = ["cryptography>=49"]
+dependencies = ["cryptography>=49", "publicsuffixlist>=1.0"]
 
 [project.optional-dependencies]
 web = [
@@ -79,6 +79,9 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108", "S311", "S603", "S607"]
 "tools/**" = ["S603", "S607"]
+# Offline study scripts: run a fixed OpenSSL binary, seeded (non-crypto) sampling, and page copy
+# with typographic quotes and dashes.
+"research/**" = ["S101", "S311", "S603", "S607", "RUF001"]
 
 [tool.ruff.lint.flake8-bugbear]
 # Frozen dataclasses used as default arguments in public signatures (IMPLEMENTATION_PLAN §4).
