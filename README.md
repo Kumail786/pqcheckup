@@ -56,6 +56,11 @@ Tools: `check_website` (TLS, opt-in SSH), `check_connections` (the site plus the
 its page loads — CDNs, fonts, analytics, APIs — graded, weakest link flagged) and `check_code`
 (local repo/zip). Public hosts only by default. Details: `docs/mcp.md`.
 
+The server is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/Kumail786/pqcheckup),
+which shows its tools and quality score:
+
+[![pqcheckup MCP server](https://glama.ai/mcp/servers/Kumail786/pqcheckup/badges/score.svg)](https://glama.ai/mcp/servers/Kumail786/pqcheckup)
+
 ## Web app (dev)
 ```sh
 PQCHECKUP_DB_PATH=build/dev.db pqcheckup-web --port 8080
