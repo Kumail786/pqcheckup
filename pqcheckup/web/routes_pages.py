@@ -156,6 +156,15 @@ def google_site_verification() -> HTMLResponse:
     return HTMLResponse(f"google-site-verification: {GOOGLE_SITE_VERIFICATION}.html")
 
 
+# IndexNow key (Bing, Yandex and others). Public by design: it only proves we may submit URLs.
+INDEXNOW_KEY = "a3e63ac61a78ea386206f8fdd996fec4"
+
+
+@router.get(f"/{INDEXNOW_KEY}.txt")
+def indexnow_key() -> PlainTextResponse:
+    return PlainTextResponse(INDEXNOW_KEY)
+
+
 # Pages worth finding in search. Results, forms' thank-you pages and opt-out stay out (noindex).
 SITEMAP_PATHS = (
     "/",

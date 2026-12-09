@@ -99,6 +99,14 @@ def test_google_site_verification_file(web: Web) -> None:
     assert res.text == "google-site-verification: google08bb46d53d738f69.html"
 
 
+def test_indexnow_key_file(web: Web) -> None:
+    from pqcheckup.web.routes_pages import INDEXNOW_KEY
+
+    res = web.client.get(f"/{INDEXNOW_KEY}.txt")
+    assert res.status_code == 200
+    assert res.text == INDEXNOW_KEY
+
+
 def test_robots_points_to_sitemap(web: Web) -> None:
     robots = web.client.get("/robots.txt").text
     assert f"Sitemap: {web.ctx.settings.public_url}/sitemap.xml" in robots
