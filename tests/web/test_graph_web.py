@@ -16,6 +16,13 @@ def test_graph_form_renders(web: Web) -> None:
     assert "connection graph" in page.text.lower()
 
 
+def test_graph_form_is_indexable(web: Web) -> None:
+    # Only result pages are noindex: the empty form is the page people should find in search.
+    page = web.client.get("/graph")
+    assert "noindex" not in page.headers.get("x-robots-tag", "")
+    assert 'name="robots"' not in page.text
+
+
 def test_graph_form_prefills_domain(web: Web) -> None:
     page = web.client.get("/graph?domain=example.com")
     assert 'value="example.com"' in page.text

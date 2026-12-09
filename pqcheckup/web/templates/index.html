@@ -1,5 +1,25 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
+{% block og_title %}Is your website ready for post-quantum encryption?{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@graph": [
+    {"@type": "WebSite", "name": "Post-Quantum Checkup", "alternateName": "pqcheckup", "url": site.public_url ~ "/"},
+    {
+      "@type": "WebApplication",
+      "name": "Post-Quantum Checkup",
+      "url": site.public_url ~ "/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any",
+      "description": self.description(),
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+    }
+  ]
+} | tojson }}
+</script>
+{% endblock %}
 {% block content %}
 {% macro ledger_row(r) -%}
 <li class="ledger-row{% if r.soon %} soon{% endif %}{% if not r.upcoming %} past{% endif %}">

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import html
+import json
 import re
+import struct
 from pathlib import Path
 
 import pytest
@@ -86,6 +88,95 @@ def test_robots_and_security_txt(web: Web) -> None:
     sec = web.client.get("/.well-known/security.txt").text
     assert re.search(r"^Contact: \S+", sec, re.M)
     assert re.search(r"^Expires: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", sec, re.M)
+
+
+def test_robots_points_to_sitemap(web: Web) -> None:
+    robots = web.client.get("/robots.txt").text
+    assert f"Sitemap: {web.ctx.settings.public_url}/sitemap.xml" in robots
+
+
+def test_sitemap_lists_public_pages_only(web: Web) -> None:
+    response = web.client.get("/sitemap.xml")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/xml")
+    locs = re.findall(r"<loc>([^<]+)</loc>", response.text)
+    base = web.ctx.settings.public_url
+    assert f"{base}/" in locs and f"{base}/research/post-quantum-top-1000" in locs
+    assert f"{base}/graph" in locs
+    for loc in locs:
+        path = loc.removeprefix(base)
+        assert not path.startswith(("/r/", "/c/", "/g/", "/api/", "/watch", "/opt-out")), loc
+        page = web.client.get(path)
+        assert page.status_code == 200, loc
+        assert "noindex" not in page.headers.get("x-robots-tag", ""), loc
+        assert 'name="robots"' not in page.text, loc
+
+
+def test_sitemap_skips_graph_when_disabled(make_web) -> None:  # type: ignore[no-untyped-def]
+    web = make_web(graph_enabled=False)
+    assert "/graph<" not in web.client.get("/sitemap.xml").text
+
+
+@pytest.mark.parametrize("path", ["/", "/graph", "/code", "/about", "/audit"])
+def test_indexable_pages_have_canonical_and_share_card(web: Web, path: str) -> None:
+    text = web.client.get(path + "?utm_source=x").text
+    base = web.ctx.settings.public_url
+    # The canonical drops the query string, so tracking links do not split the page.
+    assert f'<link rel="canonical" href="{base}{path}">' in text
+    assert f'<meta property="og:url" content="{base}{path}">' in text
+    assert f'<meta property="og:image" content="{base}/static/og-default.png">' in text
+    assert '<meta name="twitter:card" content="summary_large_image">' in text
+    descriptions = re.findall(r'<meta name="description" content="([^"]+)">', text)
+    assert len(descriptions) == 1 and 50 <= len(html.unescape(descriptions[0])) <= 200
+
+
+def test_page_descriptions_are_unique(web: Web) -> None:
+    seen: dict[str, str] = {}
+    for path in ("/", "/graph", "/code", "/about", "/audit", "/research/post-quantum-top-1000"):
+        text = web.client.get(path).text
+        desc = re.findall(r'<meta name="description" content="([^"]+)">', text)[0]
+        assert desc not in seen, f"{path} reuses the description of {seen.get(desc)}"
+        seen[desc] = path
+
+
+def _ld_json(text: str) -> dict:  # type: ignore[type-arg]
+    match = re.search(r'<script type="application/ld\+json">(.*?)</script>', text, re.S)
+    assert match, "no JSON-LD block"
+    data: dict = json.loads(match[1])  # type: ignore[type-arg]
+    return data
+
+
+def test_study_has_its_own_share_card_and_article_data(web: Web) -> None:
+    text = web.client.get("/research/post-quantum-top-1000").text
+    base = web.ctx.settings.public_url
+    assert text.count('<link rel="canonical"') == 1
+    assert text.count('property="og:title"') == 1
+    assert '<meta property="og:type" content="article">' in text
+    assert f'<meta property="og:image" content="{base}/static/og-study-top-1000.png">' in text
+    data = _ld_json(text)
+    assert data["@type"] == "Article" and data["datePublished"] == "2026-12-09"
+
+
+def test_home_has_site_name_data(web: Web) -> None:
+    text = web.client.get("/").text
+    data = _ld_json(text)
+    site = next(item for item in data["@graph"] if item["@type"] == "WebSite")
+    assert site["name"] == "Post-Quantum Checkup"
+
+
+def test_noindex_pages_have_no_canonical(web: Web) -> None:
+    for path in ("/no/such/page", "/opt-out"):
+        text = web.client.get(path).text
+        assert '<link rel="canonical"' not in text and "og:url" not in text, path
+
+
+@pytest.mark.parametrize("name", ["og-default.png", "og-study-top-1000.png"])
+def test_share_images_are_1200_by_630_png(name: str) -> None:
+    data = (STATIC / name).read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", data[16:24])
+    assert (width, height) == (1200, 630)
+    assert len(data) < 300_000
 
 
 def test_security_txt_uses_contact_email(make_web) -> None:  # type: ignore[no-untyped-def]
@@ -187,7 +278,15 @@ def test_templates_have_no_external_or_inline_code(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     lowered = text.lower()
     assert '<script src="http' not in lowered
-    assert not re.search(r"<script(?![^>]*\bsrc=\"/static/)", lowered), "inline script"
+    # JSON-LD is data, never executed (so CSP script-src does not apply); every other script
+    # must be a local file.
+    assert not re.search(
+        r"<script(?![^>]*\bsrc=\"/static/)(?![^>]*\btype=\"application/ld\+json\")", lowered
+    ), "inline script"
+    for block in re.findall(r"<script type=\"application/ld\+json\">(.*?)</script>", text, re.S):
+        assert block.strip().startswith("{{") and block.strip().endswith("| tojson }}"), (
+            "JSON-LD must be built with |tojson so it is escaped"
+        )
     assert not re.search(r"<link[^>]+href=\"(https?:)?//", lowered), "external stylesheet/link"
     assert "@import" not in lowered
     assert "<style" not in lowered, "inline <style> breaks style-src 'self'"

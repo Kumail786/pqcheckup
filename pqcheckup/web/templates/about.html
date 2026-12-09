@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
 {% block title %}How Post-Quantum Checkup works · Post-Quantum Checkup{% endblock %}
+{% block description %}How we test a website for post-quantum key exchange: the TLS handshakes we send, what we record, and the A–F grading rubric.{% endblock %}
 {% macro table(t, caption) %}
 {% set headers, rows = t %}
 <div class="tablebox">

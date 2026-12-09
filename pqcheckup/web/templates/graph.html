@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}{% if row and state == "done" %}{{ row.target.split(':')[0] }}: connection graph · Post-Quantum Checkup{% else %}Connection graph · Post-Quantum Checkup{% endif %}{% endblock %}
-{% if row %}{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}{% endif %}
+{% block title %}{% if row and state == "done" %}{{ row.target.split(':')[0] }}: connection graph · Post-Quantum Checkup{% else %}Third-party post-quantum check: every server your page loads · Post-Quantum Checkup{% endif %}{% endblock %}
+{% block robots %}{% if row %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+{% block description %}Your site can use post-quantum key exchange and still load scripts, fonts and APIs from servers that do not. Free check of every server your home page connects to, with an A–F grade for each.{% endblock %}
 {% block head %}
 {% if row and state in ("queued", "running") %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}
 {% endblock %}

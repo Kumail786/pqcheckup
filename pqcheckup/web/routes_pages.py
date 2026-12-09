@@ -1,4 +1,5 @@
-"""Static-ish pages: landing, about, research, terms, privacy, health, robots, security.txt, CSS."""
+"""Static-ish pages: landing, about, research, terms, privacy, health, robots, sitemap,
+security.txt, CSS."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import importlib.resources
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter
 from starlette.requests import Request
@@ -121,10 +123,32 @@ def healthz(request: Request) -> JSONResponse:
 
 
 @router.get("/robots.txt")
-def robots() -> PlainTextResponse:
+def robots(request: Request) -> PlainTextResponse:
     """Result pages (/r/, /c/) are NOT disallowed: a crawler must fetch one to see its noindex
     (meta tag and ``X-Robots-Tag``). A disallowed URL can still be indexed from links alone."""
-    return PlainTextResponse("User-agent: *\nDisallow: /api/\n")
+    public_url = get_ctx(request).settings.public_url
+    return PlainTextResponse(
+        f"User-agent: *\nDisallow: /api/\n\nSitemap: {public_url}/sitemap.xml\n"
+    )
+
+
+# Pages worth finding in search. Results, forms' thank-you pages and opt-out stay out (noindex).
+SITEMAP_PATHS = ("/", "/graph", "/code", "/about", "/audit", "/research/post-quantum-top-1000")
+
+
+@router.get("/sitemap.xml")
+def sitemap(request: Request) -> Response:
+    settings = get_ctx(request).settings
+    paths = [p for p in SITEMAP_PATHS if p != "/graph" or settings.graph_enabled]
+    urls = "".join(
+        f"  <url><loc>{xml_escape(settings.public_url + p)}</loc></url>\n" for p in paths
+    )
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{urls}</urlset>\n"
+    )
+    return Response(body, media_type="application/xml")
 
 
 @router.get("/.well-known/security.txt")

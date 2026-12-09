@@ -74,7 +74,7 @@ def test_repeat_views_accumulate(geo_web: Web) -> None:
     assert _counts(geo_web) == {"PK": 3, "US": 1}
 
 
-@pytest.mark.parametrize("path", ["/static/app.css", "/healthz", "/robots.txt"])
+@pytest.mark.parametrize("path", ["/static/app.css", "/healthz", "/robots.txt", "/sitemap.xml"])
 def test_assets_health_and_robots_are_not_counted(geo_web: Web, path: str) -> None:
     geo_web.client.get(path, headers={"fly-client-ip": "8.8.8.8"})
     assert _counts(geo_web) == {}

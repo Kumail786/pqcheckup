@@ -2,12 +2,25 @@
 {% set n = r.n %}
 {% block title %}Post-quantum front doors, classical side doors: the top 1,000 websites · Post-Quantum Checkup{% endblock %}
 {% block description %}We checked whether the 1,000 most popular domains use post-quantum key exchange, then checked every server their home pages connect to. {{ n.primary_pq_pct }}% of the websites are post-quantum. {{ n.side_door_pct }}% of those still connect to a third party that is not.{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}Post-quantum front doors, classical side doors{% endblock %}
+{% block og_description %}{{ n.primary_pq_pct }}% of the top websites negotiate post-quantum key exchange. About 1 in {{ n.side_door_one_in }} of those still connect your browser to a third party that does not.{% endblock %}
+{% block og_image %}og-study-top-1000.png{% endblock %}
+{% block og_image_alt %}{{ n.primary_pq_pct }}% of the top websites negotiate post-quantum key exchange. About 1 in {{ n.side_door_one_in }} of those still connect to a third party that does not.{% endblock %}
 {% block head %}
-<meta property="og:type" content="article">
-<meta property="og:title" content="Post-quantum front doors, classical side doors">
-<meta property="og:description" content="{{ n.primary_pq_pct }}% of the top websites negotiate post-quantum key exchange. About 1 in {{ n.side_door_one_in }} of those still connect your browser to a third party that does not.">
-<meta property="og:url" content="{{ site.public_url }}/research/post-quantum-top-1000">
-<link rel="canonical" href="{{ site.public_url }}/research/post-quantum-top-1000">
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Post-quantum front doors, classical side doors: the top 1,000 websites",
+  "description": self.og_description(),
+  "datePublished": "2026-12-09",
+  "image": site.public_url ~ "/static/og-study-top-1000.png",
+  "mainEntityOfPage": site.public_url ~ "/research/post-quantum-top-1000",
+  "author": {"@type": "Organization", "name": "Post-Quantum Checkup", "url": site.public_url ~ "/"},
+  "publisher": {"@type": "Organization", "name": "Post-Quantum Checkup", "url": site.public_url ~ "/"}
+} | tojson }}
+</script>
 {% endblock %}
 {% macro pq_cell(state) -%}
 {% if state == "pq" %}<span class="pq pq-yes">{{ ui.icon("check") }} post-quantum</span>

@@ -436,7 +436,7 @@ class GeoCountMiddleware:
     """
 
     _SKIP_PREFIXES = ("/static", "/api", "/.well-known")
-    _SKIP_EXACT = frozenset({"/healthz", "/robots.txt", "/favicon.ico"})
+    _SKIP_EXACT = frozenset({"/healthz", "/robots.txt", "/sitemap.xml", "/favicon.ico"})
 
     def __init__(
         self, app: ASGIApp, *, resolver: GeoResolver, db: Database, settings: Settings
