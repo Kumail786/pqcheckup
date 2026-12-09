@@ -93,6 +93,12 @@ def test_robots_and_security_txt(web: Web) -> None:
     assert re.search(r"^Expires: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", sec, re.M)
 
 
+def test_google_site_verification_file(web: Web) -> None:
+    res = web.client.get("/google08bb46d53d738f69.html")
+    assert res.status_code == 200
+    assert res.text == "google-site-verification: google08bb46d53d738f69.html"
+
+
 def test_robots_points_to_sitemap(web: Web) -> None:
     robots = web.client.get("/robots.txt").text
     assert f"Sitemap: {web.ctx.settings.public_url}/sitemap.xml" in robots

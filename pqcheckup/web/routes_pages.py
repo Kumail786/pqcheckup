@@ -147,6 +147,15 @@ def robots(request: Request) -> PlainTextResponse:
     )
 
 
+# Google Search Console ownership file for https://pqcheckup.com/. Google re-checks it, so keep it.
+GOOGLE_SITE_VERIFICATION = "google08bb46d53d738f69"
+
+
+@router.get(f"/{GOOGLE_SITE_VERIFICATION}.html")
+def google_site_verification() -> HTMLResponse:
+    return HTMLResponse(f"google-site-verification: {GOOGLE_SITE_VERIFICATION}.html")
+
+
 # Pages worth finding in search. Results, forms' thank-you pages and opt-out stay out (noindex).
 SITEMAP_PATHS = (
     "/",
