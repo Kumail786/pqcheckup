@@ -1,0 +1,78 @@
+{% extends "guide_base.html" %}
+{% block title %}How to check if a website uses post-quantum encryption · Post-Quantum Checkup{% endblock %}
+{% block description %}Three ways to see whether a website negotiates post-quantum key exchange (X25519MLKEM768): an online check, your browser’s developer tools, or one command.{% endblock %}
+{% block guide_lede %}On the web today, “post-quantum encryption” means one thing: the key exchange. Here are three ways to see which key exchange a website picks, and what the answer means.{% endblock %}
+{% block toc %}
+          <li><a href="#what">What you are checking</a></li>
+          <li><a href="#online">Online, in 30 seconds</a></li>
+          <li><a href="#browser">In your browser</a></li>
+          <li><a href="#command">From the command line</a></li>
+          <li><a href="#meaning">What the answer means</a></li>
+          <li><a href="#page">One connection is not the whole page</a></li>
+{% endblock %}
+{% block guide_body %}
+        <section id="what" aria-labelledby="h-what">
+          <h2 id="h-what"><span class="n">01</span>What you are checking</h2>
+          <p>Every HTTPS connection starts with a key exchange: the browser and the server agree on the secret key that encrypts everything after it. Most connections still use X25519, an elliptic-curve method that a large enough quantum computer will break. Traffic recorded today could be decrypted then.</p>
+          <p>The post-quantum fix is a hybrid called <code>X25519MLKEM768</code>. It runs X25519 and ML-KEM-768 together, so an attacker has to break both. <a href="/guides/what-is-x25519mlkem768">What X25519MLKEM768 is</a> has the details.</p>
+          <p>Current versions of Chrome, Edge, Firefox and Safari already offer it. The server decides whether to accept it. If it does not, the browser falls back to X25519 and nothing on the page tells you. So the question is simple: <strong>which key exchange does the server pick?</strong></p>
+          <p>Certificates are a separate question. Every public website still uses a classical certificate, because no browser trusts a post-quantum one yet. That is expected, and it is not what this guide checks.</p>
+        </section>
+
+        <section id="online" aria-labelledby="h-online">
+          <h2 id="h-online"><span class="n">02</span>Online, in 30 seconds</h2>
+          <p>Type the domain into <a href="/">Post-Quantum Checkup</a>. We send the server a handshake shaped like a modern browser’s, record the key exchange it picks, and also test TLS versions, the certificate and HTTP/3. You get an A–F grade and the fix for the platform we detect.</p>
+          <p>Other free online checkers exist too. Whichever you use, look for the name of the negotiated group, not just a pass or fail.</p>
+        </section>
+
+        <section id="browser" aria-labelledby="h-browser">
+          <h2 id="h-browser"><span class="n">03</span>In your browser</h2>
+          <p>In Chrome or Edge:</p>
+          <ol class="steps">
+            <li><span>Open the website.</span></li>
+            <li><span>Open developer tools: <kbd>F12</kbd> on Windows and Linux, <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>I</kbd> on a Mac.</span></li>
+            <li><span>Choose the <strong>Privacy and security</strong> panel. Older versions call it <strong>Security</strong>.</span></li>
+            <li><span>Read the <strong>Connection</strong> line. It names the protocol, the key exchange and the cipher, for example “TLS 1.3, X25519MLKEM768, and AES_128_GCM”.</span></li>
+          </ol>
+          <p>If it says <code>X25519MLKEM768</code>, the connection is post-quantum. If it says <code>X25519</code> or <code>P-256</code>, it is classical.</p>
+          <p class="muted">This shows only your own connection to the page’s main server. A company proxy or antivirus that inspects HTTPS replaces it with its own connection, so the answer then describes the proxy, not the website.</p>
+        </section>
+
+        <section id="command" aria-labelledby="h-command">
+          <h2 id="h-command"><span class="n">04</span>From the command line</h2>
+          <h3>OpenSSL 3.5 or newer</h3>
+          <pre><code>openssl s_client -connect example.com:443 -tls1_3 &lt;/dev/null 2&gt;/dev/null \
+  | grep -E 'Negotiated TLS1.3 group|Peer Temp Key'</code></pre>
+          <p>A post-quantum server prints:</p>
+          <pre><code>Negotiated TLS1.3 group: X25519MLKEM768</code></pre>
+          <p>A classical server prints:</p>
+          <pre><code>Peer Temp Key: X25519, 253 bits</code></pre>
+          <p>OpenSSL 3.5 and newer offer both <code>X25519MLKEM768</code> and <code>X25519</code>, as a browser does, so this shows what a real visitor gets. Run <code>openssl version</code> first. On a Mac, the built-in <code>openssl</code> is LibreSSL, which cannot offer ML-KEM.</p>
+          <p>To ask whether the server supports the hybrid at all, add <code>-groups X25519MLKEM768</code>. A classical server then refuses the handshake with <code>handshake failure</code> (alert 40).</p>
+          <h3>macOS Tahoe 26 or newer</h3>
+          <pre><code>nscurl --tls-diagnostics https://example.com</code></pre>
+          <p>Look for this line. A classical server shows <code>X25519</code> instead.</p>
+          <pre><code>Negotiated TLS key exchange group (name): X25519MLKEM768</code></pre>
+        </section>
+
+        <section id="meaning" aria-labelledby="h-meaning">
+          <h2 id="h-meaning"><span class="n">05</span>What the answer means</h2>
+          <div class="tablebox">
+            <table>
+              <thead><tr><th scope="col">You see</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><td><code>X25519MLKEM768</code></td><td>Post-quantum. Traffic recorded today is protected against decryption by a future quantum computer.</td></tr>
+                <tr><td><code>X25519</code>, <code>P-256</code> or <code>secp256r1</code></td><td>Classical. The server, or the TLS library under it, does not offer the hybrid or does not prefer it. The usual fix is OpenSSL 3.5 or newer, or a setting at your CDN or load balancer. See <a href="/guides/nginx-post-quantum-tls">the nginx guide</a>.</td></tr>
+                <tr><td>No TLS 1.3</td><td>The hybrid exists only in TLS 1.3. Turn TLS 1.3 on first.</td></tr>
+                <tr><td><code>X25519Kyber768Draft00</code></td><td>The pre-standard draft from 2023 and 2024. Browsers have stopped offering it, so in practice visitors get classical. Upgrade to <code>X25519MLKEM768</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="page" aria-labelledby="h-page">
+          <h2 id="h-page"><span class="n">06</span>One connection is not the whole page</h2>
+          <p>A home page also makes your browser connect to other servers for scripts, fonts, images and APIs. Each of those connections has its own key exchange. In <a href="/research/post-quantum-top-1000">our study of the top 1,000 websites</a>, about 1 in 7 post-quantum websites still connected to at least one third party that was not.</p>
+          <p>The <a href="/graph">connection graph</a> checks the site and every server its home page connects to, and shows you the weakest link.</p>
+        </section>
+{% endblock %}

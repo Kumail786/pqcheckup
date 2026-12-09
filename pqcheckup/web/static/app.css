@@ -1114,6 +1114,11 @@ fieldset { border: 0; margin: 0 0 var(--s5); padding: 0; min-width: 0; }
 .doc ul li { position: relative; padding: 10px 0 10px 1.5rem; border-bottom: 1px solid var(--rule); }
 .doc ul li::before { content: ""; position: absolute; left: 0.25rem; top: 1.15em; width: 7px; height: 7px; border: 1px solid var(--ink); background: var(--paper); }
 .doc-wide { max-width: none; }
+.doc pre { margin: var(--s3) 0 var(--s4); padding: var(--s3) var(--s4); background: var(--panel); color: var(--panel-text); border-radius: var(--r-ctl); overflow-x: auto; font-size: 0.875rem; line-height: 1.55; }
+.doc pre code { font-size: inherit; overflow-wrap: normal; white-space: pre; }
+.doc kbd { padding: 1px 5px; border: 1px solid var(--ctl); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); font-size: 0.8em; }
+.doc .steps { margin: var(--s3) 0 var(--s4); }
+.doc .tablebox code { overflow-wrap: normal; white-space: nowrap; }
 
 .tablebox { overflow-x: auto; margin: var(--s4) 0 var(--s5); border-top: 1px solid var(--ink); }
 .tablebox table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }

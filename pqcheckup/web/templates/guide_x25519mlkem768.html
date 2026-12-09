@@ -1,0 +1,84 @@
+{% extends "guide_base.html" %}
+{% block title %}What is X25519MLKEM768? Post-quantum key exchange in TLS, explained · Post-Quantum Checkup{% endblock %}
+{% block description %}X25519MLKEM768 is the hybrid post-quantum key exchange browsers use in TLS 1.3: classical X25519 plus ML-KEM-768. What it is, why it is hybrid, and who supports it.{% endblock %}
+{% block guide_lede %}<code>X25519MLKEM768</code> is the post-quantum key exchange that browsers and servers use in TLS 1.3 today. It combines a classical method and a post-quantum one, so an attacker has to break both.{% endblock %}
+{% block toc %}
+          <li><a href="#short">In one paragraph</a></li>
+          <li><a href="#why">Why it exists</a></li>
+          <li><a href="#hybrid">Why hybrid</a></li>
+          <li><a href="#wire">On the wire</a></li>
+          <li><a href="#support">Who supports it</a></li>
+          <li><a href="#names">Names you may also see</a></li>
+{% endblock %}
+{% block guide_body %}
+        <section id="short" aria-labelledby="h-short">
+          <h2 id="h-short"><span class="n">01</span>In one paragraph</h2>
+          <p><code>X25519MLKEM768</code> is a TLS 1.3 key exchange group. It runs two key exchanges at once: X25519, the elliptic-curve method most of the web uses today, and ML-KEM-768, the lattice-based method NIST standardized in FIPS 203 in 2024. The connection key comes from both secrets together. Its TLS codepoint is <code>0x11EC</code>, and RFC 10024 defines it.</p>
+        </section>
+
+        <section id="why" aria-labelledby="h-why">
+          <h2 id="h-why"><span class="n">02</span>Why it exists</h2>
+          <p>A large enough quantum computer could break X25519 and recover the key of any connection that used it, including connections recorded years earlier. That is “harvest now, decrypt later”: an attacker who records traffic today can read it once the computer exists.</p>
+          <p>The key exchange is what protects recorded traffic, so it is the part that has to change first. Certificates matter too, but forging one needs a quantum computer at the moment of the attack, not years later. No browser trusts a post-quantum certificate yet.</p>
+        </section>
+
+        <section id="hybrid" aria-labelledby="h-hybrid">
+          <h2 id="h-hybrid"><span class="n">03</span>Why hybrid</h2>
+          <p>ML-KEM is new. X25519 has been studied and deployed for years. Running both covers either failure:</p>
+          <ul>
+            <li>If a flaw turns up in ML-KEM or in an implementation of it, X25519 still protects the connection, exactly as it does today.</li>
+            <li>If a quantum computer breaks X25519, ML-KEM still protects it.</li>
+          </ul>
+          <p>The cost is size, not speed. ML-KEM is fast, but its keys are much larger than X25519’s.</p>
+        </section>
+
+        <section id="wire" aria-labelledby="h-wire">
+          <h2 id="h-wire"><span class="n">04</span>On the wire</h2>
+          <div class="tablebox">
+            <table>
+              <thead><tr><th scope="col">Message</th><th scope="col">Contents</th><th scope="col">Size</th></tr></thead>
+              <tbody>
+                <tr><td>Browser’s key share</td><td>ML-KEM-768 encapsulation key (1,184 bytes), then an X25519 public key (32 bytes)</td><td>1,216 bytes</td></tr>
+                <tr><td>Server’s key share</td><td>ML-KEM-768 ciphertext (1,088 bytes), then an X25519 public key (32 bytes)</td><td>1,120 bytes</td></tr>
+                <tr><td>X25519 alone, for comparison</td><td>One public key each way</td><td>32 bytes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The shared secret is the ML-KEM secret followed by the X25519 secret. In this group the ML-KEM part comes first, the reverse of the older Kyber draft and of the P-256 hybrid.</p>
+          <p>The bigger key share makes the browser’s first message, the ClientHello, about 1.2 KB larger, and it often no longer fits in a single packet. A few old servers and network devices mishandle that. Browsers send a classical X25519 key share alongside the hybrid one, so servers that do not support the hybrid still connect normally.</p>
+        </section>
+
+        <section id="support" aria-labelledby="h-support">
+          <h2 id="h-support"><span class="n">05</span>Who supports it</h2>
+          <div class="tablebox">
+            <table>
+              <thead><tr><th scope="col">Software</th><th scope="col">Support</th></tr></thead>
+              <tbody>
+                <tr><td>Chrome, Edge and other Chromium browsers</td><td>On by default since Chrome 131 (November 2024), which replaced the Kyber draft.</td></tr>
+                <tr><td>Firefox</td><td>On by default on desktop since Firefox 132 (October 2024).</td></tr>
+                <tr><td>Apple platforms</td><td>On by default for apps using Apple’s networking APIs since iOS 26, iPadOS 26, macOS Tahoe 26 and visionOS 26.</td></tr>
+                <tr><td>OpenSSL</td><td>On by default since OpenSSL 3.5, for clients and servers. Earlier versions have no ML-KEM.</td></tr>
+                <tr><td>Go <code>crypto/tls</code></td><td>On by default since Go 1.24. Caddy and Traefik use Go’s defaults, so recent versions have it.</td></tr>
+                <tr><td>CDNs</td><td>Cloudflare, Fastly, Amazon CloudFront and most other large CDNs offer it to visitors. Whether they also use it for the connection to your server varies.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>On the server side, support is spreading but far from complete. In <a href="/research/post-quantum-top-1000">our study of the top 1,000 websites</a>, 80% of the websites negotiated it, and about 1 in 7 of those still connected visitors to a third party that did not. For nginx, see <a href="/guides/nginx-post-quantum-tls">how to turn it on</a>.</p>
+        </section>
+
+        <section id="names" aria-labelledby="h-names">
+          <h2 id="h-names"><span class="n">06</span>Names you may also see</h2>
+          <div class="tablebox">
+            <table>
+              <thead><tr><th scope="col">Name</th><th scope="col">Codepoint</th><th scope="col">What it is</th></tr></thead>
+              <tbody>
+                <tr><td><code>X25519Kyber768Draft00</code></td><td><code>0x6399</code></td><td>The pre-standard draft browsers used in 2023 and 2024. Now obsolete: browsers no longer offer it.</td></tr>
+                <tr><td><code>SecP256r1MLKEM768</code></td><td><code>0x11EB</code></td><td>The same idea with the NIST P-256 curve in place of X25519.</td></tr>
+                <tr><td><code>SecP384r1MLKEM1024</code></td><td><code>0x11ED</code></td><td>P-384 with the larger ML-KEM-1024.</td></tr>
+                <tr><td><code>MLKEM768</code></td><td><code>0x0201</code></td><td>ML-KEM on its own, with no classical part.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Software spells the hybrid differently: <code>X25519MLKEM768</code> in OpenSSL and Go, <code>mlkem768x25519</code> in Firefox settings. Chrome’s source code still calls the feature “Kyber”.</p>
+        </section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Post-quantum TLS guides · Post-Quantum Checkup{% endblock %}
+{% block description %}Plain guides to post-quantum key exchange on the web: how to check a website, what X25519MLKEM768 is, and how to turn it on in nginx.{% endblock %}
+{% block content %}
+<section class="band page-head" aria-labelledby="guides-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Guides</span></p>
+    <h1 class="display" id="guides-title">Post-quantum TLS guides</h1>
+    <p class="lede">Short, practical guides to post-quantum key exchange: what it is, how to check for it, and how to turn it on.</p>
+  </div>
+</section>
+
+<section class="band" aria-label="All guides">
+  <div class="frame">
+    <div class="doc">
+      <ul>
+        {% for g in guides %}
+        <li><a href="{{ g.path }}"><strong>{{ g.title }}</strong></a><br>{{ g.summary }}</li>
+        {% endfor %}
+      </ul>
+      <p>Prefer to just look? <a href="/">Check a website</a> or read <a href="/research/post-quantum-top-1000">our study of the top 1,000 websites</a>.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

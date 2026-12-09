@@ -1,5 +1,5 @@
-"""Static-ish pages: landing, about, research, terms, privacy, health, robots, sitemap,
-security.txt, CSS."""
+"""Static-ish pages: landing, about, research, guides, terms, privacy, health, robots,
+sitemap, security.txt, CSS."""
 
 from __future__ import annotations
 
@@ -24,7 +24,9 @@ from pqcheckup.web.content import (
     scanning_doc_table,
 )
 from pqcheckup.web.context import AppContext, get_ctx
+from pqcheckup.web.guides import GUIDES, GUIDES_BY_SLUG
 from pqcheckup.web.home import home_context
+from pqcheckup.web.security import WebError
 
 __all__ = ["landing_context", "router"]
 
@@ -97,6 +99,19 @@ def research_top_sites(request: Request) -> HTMLResponse:
     return get_ctx(request).page(request, "research_top_sites.html", {"r": _research_top_sites()})
 
 
+@router.get("/guides", response_class=HTMLResponse)
+def guides_index(request: Request) -> HTMLResponse:
+    return get_ctx(request).page(request, "guides.html", {"guides": GUIDES})
+
+
+@router.get("/guides/{slug}", response_class=HTMLResponse)
+def guide_page(request: Request, slug: str) -> HTMLResponse:
+    guide = GUIDES_BY_SLUG.get(slug)
+    if guide is None:
+        raise WebError(404, "We could not find that page.", title="Not found")
+    return get_ctx(request).page(request, guide.template, {"guide": guide, "guides": GUIDES})
+
+
 @router.get("/terms", response_class=HTMLResponse)
 def terms(request: Request) -> HTMLResponse:
     return get_ctx(request).page(request, "terms.html")
@@ -133,7 +148,16 @@ def robots(request: Request) -> PlainTextResponse:
 
 
 # Pages worth finding in search. Results, forms' thank-you pages and opt-out stay out (noindex).
-SITEMAP_PATHS = ("/", "/graph", "/code", "/about", "/audit", "/research/post-quantum-top-1000")
+SITEMAP_PATHS = (
+    "/",
+    "/graph",
+    "/code",
+    "/about",
+    "/audit",
+    "/research/post-quantum-top-1000",
+    "/guides",
+    *(g.path for g in GUIDES),
+)
 
 
 @router.get("/sitemap.xml")

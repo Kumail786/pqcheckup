@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{# One how-to guide. The child sets: title, description, guide_h1, guide_lede, toc, guide_body. #}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ guide.title }}{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": guide.title,
+  "description": self.description(),
+  "datePublished": guide.published,
+  "dateModified": guide.updated,
+  "image": site.public_url ~ "/static/og-default.png",
+  "mainEntityOfPage": site.public_url ~ guide.path,
+  "author": {"@type": "Organization", "name": "Post-Quantum Checkup", "url": site.public_url ~ "/"},
+  "publisher": {"@type": "Organization", "name": "Post-Quantum Checkup", "url": site.public_url ~ "/"}
+} | tojson }}
+</script>
+{% endblock %}
+{% block content %}
+<section class="band page-head" aria-labelledby="guide-title">
+  <div class="frame">
+    <p class="eyebrow"><span><a href="/guides">Guides</a></span><span>Updated <time datetime="{{ guide.updated }}">{{ guide.updated_text }}</time></span></p>
+    <h1 class="display" id="guide-title">{{ guide.title }}</h1>
+    <p class="lede">{% block guide_lede %}{% endblock %}</p>
+  </div>
+</section>
+
+<section class="band" aria-label="Guide">
+  <div class="frame">
+    <div class="doc-layout">
+      <nav class="toc" aria-labelledby="toc-title">
+        <span class="label" id="toc-title">On this page</span>
+        <ol>
+          {% block toc %}{% endblock %}
+          <li><a href="#check">Check your site</a></li>
+        </ol>
+      </nav>
+      <div class="doc">
+        {% block guide_body %}{% endblock %}
+
+        <section id="check" aria-labelledby="h-check">
+          <h2 id="h-check">Check your site</h2>
+          <p>Post-Quantum Checkup sends your server a browser-shaped handshake and records which key exchange it picks. You get an A–F grade and the exact fix for your platform. It is free and needs no sign-up.</p>
+          <p><a class="btn btn-primary" href="/">Check a website</a></p>
+          {% set others = guides | rejectattr("slug", "equalto", guide.slug) | list %}
+          {% if others %}
+          <h3>More guides</h3>
+          <ul>
+            {% for g in others %}<li><a href="{{ g.path }}">{{ g.title }}</a></li>{% endfor %}
+          </ul>
+          {% endif %}
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -12,6 +12,7 @@ import pytest
 
 from pqcheckup.risk import grading
 from pqcheckup.web import content
+from pqcheckup.web.guides import GUIDES
 from tests.web.conftest import Web
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "pqcheckup" / "web" / "templates"
@@ -27,6 +28,8 @@ PAGES = {
     "/terms": "Terms of use",
     "/privacy": "Privacy notice",
     "/research/post-quantum-top-1000": "Post-quantum front doors, classical side doors",
+    "/guides": "Post-quantum TLS guides",
+    **{g.path: g.title for g in GUIDES},
 }
 
 
@@ -117,7 +120,7 @@ def test_sitemap_skips_graph_when_disabled(make_web) -> None:  # type: ignore[no
     assert "/graph<" not in web.client.get("/sitemap.xml").text
 
 
-@pytest.mark.parametrize("path", ["/", "/graph", "/code", "/about", "/audit"])
+@pytest.mark.parametrize("path", ["/", "/graph", "/code", "/about", "/audit", "/guides"])
 def test_indexable_pages_have_canonical_and_share_card(web: Web, path: str) -> None:
     text = web.client.get(path + "?utm_source=x").text
     base = web.ctx.settings.public_url
@@ -132,7 +135,9 @@ def test_indexable_pages_have_canonical_and_share_card(web: Web, path: str) -> N
 
 def test_page_descriptions_are_unique(web: Web) -> None:
     seen: dict[str, str] = {}
-    for path in ("/", "/graph", "/code", "/about", "/audit", "/research/post-quantum-top-1000"):
+    paths = ("/", "/graph", "/code", "/about", "/audit", "/guides")
+    paths += ("/research/post-quantum-top-1000",)
+    for path in (*paths, *(g.path for g in GUIDES)):
         text = web.client.get(path).text
         desc = re.findall(r'<meta name="description" content="([^"]+)">', text)[0]
         assert desc not in seen, f"{path} reuses the description of {seen.get(desc)}"
@@ -162,6 +167,42 @@ def test_home_has_site_name_data(web: Web) -> None:
     data = _ld_json(text)
     site = next(item for item in data["@graph"] if item["@type"] == "WebSite")
     assert site["name"] == "Post-Quantum Checkup"
+
+
+@pytest.mark.parametrize("guide", GUIDES, ids=lambda g: g.slug)
+def test_guide_pages(web: Web, guide) -> None:  # type: ignore[no-untyped-def]
+    response = web.client.get(guide.path)
+    assert response.status_code == 200
+    text = response.text
+    base = web.ctx.settings.public_url
+    assert f'<link rel="canonical" href="{base}{guide.path}">' in text
+    data = _ld_json(text)
+    assert data["@type"] == "TechArticle" and data["headline"] == guide.title
+    assert data["datePublished"] == guide.published
+    # Every guide ends with the checker and links to the other guides.
+    assert 'href="/"' in text
+    for other in GUIDES:
+        if other is not guide:
+            assert f'href="{other.path}"' in text
+    # Every internal link on the page works.
+    for href in sorted(set(re.findall(r'href="(/[^"#]*)"', text))):
+        if href.startswith("/static/"):
+            continue
+        assert web.client.get(href).status_code == 200, href
+
+
+def test_guides_index_lists_every_guide(web: Web) -> None:
+    text = web.client.get("/guides").text
+    for guide in GUIDES:
+        assert f'href="{guide.path}"' in text
+
+
+def test_unknown_guide_is_404(web: Web) -> None:
+    assert web.client.get("/guides/no-such-guide").status_code == 404
+
+
+def test_footer_links_to_guides(web: Web) -> None:
+    assert '<a href="/guides">Guides</a>' in web.client.get("/").text
 
 
 def test_noindex_pages_have_no_canonical(web: Web) -> None:

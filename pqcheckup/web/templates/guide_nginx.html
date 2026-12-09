@@ -1,0 +1,81 @@
+{% extends "guide_base.html" %}
+{% block title %}How to enable post-quantum TLS (X25519MLKEM768) in nginx · Post-Quantum Checkup{% endblock %}
+{% block description %}nginx offers hybrid post-quantum key exchange as soon as it runs on OpenSSL 3.5 or newer. Check your OpenSSL, remove the ssl_ecdh_curve line that blocks it, then verify.{% endblock %}
+{% block guide_lede %}nginx has no post-quantum switch of its own. It offers whatever key exchange its OpenSSL offers, and OpenSSL 3.5 and newer offer <code>X25519MLKEM768</code> by default. Most of the work is getting the right OpenSSL.{% endblock %}
+{% block toc %}
+          <li><a href="#short">The short version</a></li>
+          <li><a href="#openssl">Check which OpenSSL nginx uses</a></li>
+          <li><a href="#upgrade">If it is older than 3.5</a></li>
+          <li><a href="#config">Remove settings that block it</a></li>
+          <li><a href="#verify">Reload and verify</a></li>
+          <li><a href="#problems">Common problems</a></li>
+{% endblock %}
+{% block guide_body %}
+        <section id="short" aria-labelledby="h-short">
+          <h2 id="h-short"><span class="n">01</span>The short version</h2>
+          <ol class="steps">
+            <li><span>Run nginx on OpenSSL 3.5 or newer.</span></li>
+            <li><span>Delete any <code>ssl_ecdh_curve</code> line that does not include <code>X25519MLKEM768</code>.</span></li>
+            <li><span>Keep TLS 1.3 on.</span></li>
+            <li><span>Restart nginx and check the result.</span></li>
+          </ol>
+          <p>Keep <code>X25519</code> as a fallback. Browsers that do not offer the hybrid then still connect, using classical key exchange.</p>
+        </section>
+
+        <section id="openssl" aria-labelledby="h-openssl">
+          <h2 id="h-openssl"><span class="n">02</span>Check which OpenSSL nginx uses</h2>
+          <pre><code>nginx -V 2&gt;&amp;1 | grep -i openssl</code></pre>
+          <p>You need 3.5 or newer. If the line also says “running with OpenSSL”, that second version is the one that counts. Most packaged nginx builds use the operating system’s OpenSSL, so <code>openssl version</code> usually shows the same number.</p>
+        </section>
+
+        <section id="upgrade" aria-labelledby="h-upgrade">
+          <h2 id="h-upgrade"><span class="n">03</span>If it is older than 3.5</h2>
+          <p>OpenSSL comes with your operating system, so upgrading the system is usually the simplest route.</p>
+          <div class="tablebox">
+            <table>
+              <thead><tr><th scope="col">System</th><th scope="col">What to do</th></tr></thead>
+              <tbody>
+                <tr><td>Ubuntu 22.04 or 24.04</td><td>These ship OpenSSL 3.0, which has no post-quantum key exchange, and Canonical has no plan to backport it. Upgrade to Ubuntu 26.04 LTS, which ships OpenSSL 3.5.</td></tr>
+                <tr><td>Debian 12</td><td>Ships OpenSSL 3.0. Upgrade to Debian 13, which ships OpenSSL 3.5.</td></tr>
+                <tr><td>Alpine 3.21 or older</td><td>Alpine 3.21 ships OpenSSL 3.3. Move to Alpine 3.22 or newer and rebuild your images.</td></tr>
+                <tr><td>RHEL 9.7 or newer</td><td>Run <code>sudo update-crypto-policies --set DEFAULT:PQ</code>, then restart services. RHEL 10.1 and newer prefer the hybrid by default. See <a href="https://access.redhat.com/security/pqc/rhel" rel="noopener noreferrer">Red Hat’s notes</a>.</td></tr>
+                <tr><td>Amazon Linux 2023</td><td>Post-quantum is opt-in from release 2023.12. Install <code>crypto-policies-scripts</code>, run <code>sudo update-crypto-policies --set DEFAULT:PQ</code>, then restart services. See <a href="https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html" rel="noopener noreferrer">AWS’s guide</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>On OpenSSL 3.0, the only other route is the oqs-provider add-on. NGINX calls it experimental and not for production.</p>
+        </section>
+
+        <section id="config" aria-labelledby="h-config">
+          <h2 id="h-config"><span class="n">04</span>Remove settings that block it</h2>
+          <p>An explicit list of key exchange groups replaces OpenSSL’s defaults. Many hardening guides recommend one, and it silently removes the hybrid. Find any:</p>
+          <pre><code>grep -rnE 'ssl_ecdh_curve|ssl_conf_command +(Groups|Curves)' /etc/nginx/</code></pre>
+          <p>A line like this one turns post-quantum off:</p>
+          <pre><code>ssl_ecdh_curve X25519:prime256v1:secp384r1;</code></pre>
+          <p>Delete it. The default, <code>auto</code>, uses OpenSSL’s own list, which puts the hybrid first. If you must keep a list, use this one:</p>
+          <pre><code>ssl_ecdh_curve ?X25519MLKEM768/X25519:secp384r1:prime256v1;</code></pre>
+          <p>The <code>?</code> tells OpenSSL to skip the group if it does not know it. The <code>/</code> puts the hybrid in a tier of its own, so nginx picks it whenever the browser offers it. Both need OpenSSL 3.5 or newer.</p>
+          <p>Also check <code>ssl_protocols</code>. If you set it, it must include <code>TLSv1.3</code>, because the hybrid exists only in TLS 1.3:</p>
+          <pre><code>ssl_protocols TLSv1.2 TLSv1.3;</code></pre>
+        </section>
+
+        <section id="verify" aria-labelledby="h-verify">
+          <h2 id="h-verify"><span class="n">05</span>Reload and verify</h2>
+          <pre><code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
+          <p>A reload is enough for a config change. After an OpenSSL upgrade, use <code>sudo systemctl restart nginx</code> instead: a reload keeps the old library loaded.</p>
+          <p>Then check from a machine with OpenSSL 3.5 or newer:</p>
+          <pre><code>openssl s_client -connect your-site.example:443 -tls1_3 &lt;/dev/null 2&gt;/dev/null \
+  | grep -E 'Negotiated TLS1.3 group|Peer Temp Key'</code></pre>
+          <p>You want <code>Negotiated TLS1.3 group: X25519MLKEM768</code>. <code>Peer Temp Key: X25519</code> means it is still classical. <a href="/guides/check-website-post-quantum-encryption">How to check a website</a> covers the other ways to test.</p>
+        </section>
+
+        <section id="problems" aria-labelledby="h-problems">
+          <h2 id="h-problems"><span class="n">06</span>Common problems</h2>
+          <ul>
+            <li><strong>A CDN or load balancer sits in front of nginx.</strong> Visitors then connect to the CDN, not to nginx. Your nginx settings only cover the connection from the CDN to your server. Check the CDN’s own settings too; most large CDNs already offer the hybrid to visitors.</li>
+            <li><strong>Still classical after the upgrade.</strong> nginx was reloaded, not restarted, or another config file still sets <code>ssl_ecdh_curve</code>. Run <code>nginx -T</code> to see the full config nginx actually uses.</li>
+            <li><strong>Testing from a Mac.</strong> The built-in <code>openssl</code> is LibreSSL and cannot offer ML-KEM, so the server looks classical. Use OpenSSL 3.5 or newer, or <code>nscurl --tls-diagnostics</code> on macOS Tahoe 26 or newer.</li>
+            <li><strong>Going post-quantum-only.</strong> Do not remove <code>X25519</code> yet. Older clients that do not offer the hybrid would fail to connect.</li>
+          </ul>
+        </section>
+{% endblock %}
