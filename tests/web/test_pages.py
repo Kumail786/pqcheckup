@@ -24,6 +24,7 @@ PAGES = {
     "/about": "How Post-Quantum Checkup works",
     "/terms": "Terms of use",
     "/privacy": "Privacy notice",
+    "/research/post-quantum-top-1000": "Post-quantum front doors, classical side doors",
 }
 
 
@@ -150,7 +151,7 @@ def test_no_api_docs_exposed(web: Web, path: str) -> None:
 
 
 def test_no_prices_on_public_pages(web: Web) -> None:
-    for path in ("/", "/about", "/code", "/terms", "/privacy"):
+    for path in ("/", "/about", "/code", "/terms", "/privacy", "/research/post-quantum-top-1000"):
         assert "$" not in web.client.get(path).text, path
 
 

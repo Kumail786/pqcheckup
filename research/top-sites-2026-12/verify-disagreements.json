@@ -1,0 +1,10 @@
+[
+ {
+  "host": "lptag.liveperson.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "no_tls13"
+ }
+]

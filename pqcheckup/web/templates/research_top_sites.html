@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% set n = r.n %}
+{% block title %}Post-quantum front doors, classical side doors: the top 1,000 websites · Post-Quantum Checkup{% endblock %}
+{% block description %}We checked whether the 1,000 most popular domains use post-quantum key exchange, then checked every server their home pages connect to. {{ n.primary_pq_pct }}% of the websites are post-quantum. {{ n.side_door_pct }}% of those still connect to a third party that is not.{% endblock %}
+{% block head %}
+<meta property="og:type" content="article">
+<meta property="og:title" content="Post-quantum front doors, classical side doors">
+<meta property="og:description" content="{{ n.primary_pq_pct }}% of the top websites negotiate post-quantum key exchange. About 1 in {{ n.side_door_one_in }} of those still connect your browser to a third party that does not.">
+<meta property="og:url" content="{{ site.public_url }}/research/post-quantum-top-1000">
+<link rel="canonical" href="{{ site.public_url }}/research/post-quantum-top-1000">
+{% endblock %}
+{% macro pq_cell(state) -%}
+{% if state == "pq" %}<span class="pq pq-yes">{{ ui.icon("check") }} post-quantum</span>
+{%- elif state == "no_tls13" %}<span class="pq pq-no">no TLS 1.3</span>
+{%- else %}<span class="pq pq-no">classical</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<section class="band page-head" aria-labelledby="research-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Research</span><span>{{ r.scanned_month }}</span></p>
+    <h1 class="display" id="research-title">Post-quantum front doors, classical side doors</h1>
+    <p class="lede">We checked whether the world’s most popular websites use post-quantum encryption. Then we checked every server their home pages make your browser connect to. Most front doors are ready. A lot of side doors are not.</p>
+  </div>
+</section>
+
+<section class="band" aria-label="Study">
+  <div class="frame">
+    <div class="doc-layout">
+      <nav class="toc" aria-labelledby="toc-title">
+        <span class="label" id="toc-title">On this page</span>
+        <ol>
+          <li><a href="#short">The short version</a></li>
+          <li><a href="#why">Why key exchange</a></li>
+          <li><a href="#front">The front door</a></li>
+          <li><a href="#side">The side doors</a></li>
+          <li><a href="#holdouts">Who is ready, who is not</a></li>
+          <li><a href="#own">Often the side door is your own</a></li>
+          <li><a href="#check">Check your own site</a></li>
+          <li><a href="#method">How we measured</a></li>
+          <li><a href="#data">Data and code</a></li>
+        </ol>
+      </nav>
+      <div class="doc">
+        <section id="short" aria-labelledby="h-short">
+          <h2 id="h-short"><span class="n">01</span>The short version</h2>
+          <dl class="facts">
+            <dt>{{ n.primary_pq_pct }}%</dt>
+            <dd>of the top websites negotiate post-quantum key exchange themselves ({{ n.primary_pq }} of {{ n.known }}).</dd>
+            <dt>{{ n.sites_with_tp_pct }}%</dt>
+            <dd>of their home pages connect your browser to at least one third-party server, before any JavaScript runs.</dd>
+            <dt>1 in {{ n.side_door_one_in }}</dt>
+            <dd>post-quantum websites still connect to at least one third party that is not ({{ n.side_door }} of {{ n.pq_with_tp }}, {{ n.side_door_pct }}%). Counting only servers they fetch from as the page loads, 1 in {{ n.side_door_direct_one_in }}.</dd>
+            <dt>{{ n.primary_df_pct }}% → {{ n.weakest_df_pct }}%</dt>
+            <dd>of sites get a D or F when you grade the site alone, and when you grade its weakest connection.</dd>
+            <dt>{{ n.unique_tp_pq_pct }}%</dt>
+            <dd>of the {{ n.unique_tp }} third-party servers we saw are post-quantum, including every one of the most common. The gaps sit with a few specific vendors.</dd>
+          </dl>
+          <p class="muted">Scanned {{ r.scanned_date }} from a single vantage point. Every server named on this page was re-checked with a second TLS implementation.</p>
+        </section>
+
+        <section id="why" aria-labelledby="h-why">
+          <h2 id="h-why"><span class="n">02</span>Why key exchange, and why now</h2>
+          <p>Key exchange is how your browser and a server agree on the secret key that encrypts a connection. Today most connections use elliptic-curve key exchange, which a large enough quantum computer will be able to break. Traffic recorded now can be decrypted then. That is “harvest now, decrypt later”, and it is why Chrome, Edge, Firefox and Safari already offer a post-quantum hybrid, <code>X25519MLKEM768</code>, by default.</p>
+          <p>When the server accepts it, the connection is protected against later decryption. When it does not, the browser quietly falls back to classical key exchange, and nothing on the page tells you.</p>
+          <p>We only grade key exchange. Certificates matter too, but forging one needs a quantum computer at the moment of the attack, not years later, and no browser-trusted post-quantum certificate exists yet.</p>
+        </section>
+
+        <section id="front" aria-labelledby="h-front">
+          <h2 id="h-front"><span class="n">03</span>The front door</h2>
+          <p>Of the {{ n.known }} websites, {{ n.primary_pq }} ({{ n.primary_pq_pct }}%) agreed to <code>X25519MLKEM768</code> with a browser-like client. {{ n.classical }} ({{ n.classical_pct }}%) offered only classical key exchange. {{ n.no_tls13 }} ({{ n.no_tls13_pct }}%) do not support TLS 1.3 at all, and post-quantum key exchange needs TLS 1.3.</p>
+          <div class="tablebox">
+          <table>
+            <caption>What the websites themselves negotiate</caption>
+            <thead><tr><th scope="col">Key exchange a browser gets</th><th scope="col">Websites</th><th scope="col">Share</th></tr></thead>
+            <tbody>
+              <tr><td>{{ pq_cell("pq") }}</td><td>{{ n.primary_pq }}</td><td>{{ n.primary_pq_pct }}%</td></tr>
+              <tr><td>{{ pq_cell("classical") }}</td><td>{{ n.classical }}</td><td>{{ n.classical_pct }}%</td></tr>
+              <tr><td>{{ pq_cell("no_tls13") }}</td><td>{{ n.no_tls13 }}</td><td>{{ n.no_tls13_pct }}%</td></tr>
+            </tbody>
+          </table>
+          </div>
+          {% if r.no_tls13_examples %}<p>Websites without TLS 1.3 in December 2026 include {% for s in r.no_tls13_examples %}<code>{{ s }}</code>{% if not loop.last %}{{ ", " if not loop.revindex == 2 else " and " }}{% endif %}{% endfor %}.</p>{% endif %}
+        </section>
+
+        <section id="side" aria-labelledby="h-side">
+          <h2 id="h-side"><span class="n">04</span>The side doors</h2>
+          <p>A home page is rarely one connection. {{ n.sites_with_tp }} of the {{ n.websites }} home pages ({{ n.sites_with_tp_pct }}%) make your browser connect to at least one third-party server as they load: tag managers, fonts, analytics, ads, video players. Each is a separate TLS connection with its own key exchange.</p>
+          <p>Of the {{ n.pq_with_tp }} websites that are post-quantum themselves and connect to third parties, {{ n.side_door }} ({{ n.side_door_pct }}%) connect to at least one that is not. A check of the site alone gives {{ "every one" if n.side_door_ab == n.side_door else n.side_door_ab }} of them an A or B. Grading every connection, {{ n.a_or_b_to_d_or_f }} websites drop from A or B to D or F.</p>
+          <div class="tablebox">
+          <table>
+            <caption>Post-quantum websites with a classical side door (examples)</caption>
+            <thead><tr><th scope="col">Website</th><th scope="col">Itself</th><th scope="col">Weakest connection</th><th scope="col">Not post-quantum</th></tr></thead>
+            <tbody>
+              {% for s in r.side_examples %}
+              <tr>
+                <td><code>{{ s.site }}</code></td>
+                <td><span class="grade-chip {{ s.grade|grade_class }}">{{ s.grade }}</span></td>
+                <td><span class="grade-chip {{ s.weakest|grade_class }}">{{ s.weakest }}</span></td>
+                <td>{% for h in s.hosts %}<code>{{ h }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <p class="muted">We count only servers the page really connects to. A <code>dns-prefetch</code> hint looks up a name but opens no connection, so it is left out. A <code>preconnect</code> hint does open the connection, but the HTML alone does not show what is then sent over it, and a form target is contacted only when you submit. {{ n.side_door_hint_or_form_only }} of the {{ n.side_door }} side doors rest only on such a hint or form. Counting only servers the page fetches from as it loads, it is {{ n.side_door_direct }} websites ({{ n.side_door_direct_pct }}%). Wherever a website named on this page has a preconnect-only side door, we loaded it in a real browser and saw it send requests to that server.</p>
+        </section>
+
+        <section id="holdouts" aria-labelledby="h-holdouts">
+          <h2 id="h-holdouts"><span class="n">05</span>Who is ready, who is not</h2>
+          <p>The good news first: the third parties that show up most are already post-quantum.</p>
+          <div class="tablebox">
+          <table>
+            <caption>The most common third-party servers on top home pages</caption>
+            <thead><tr><th scope="col">Server</th><th scope="col">What it is</th><th scope="col">Home pages</th><th scope="col">Key exchange</th></tr></thead>
+            <tbody>
+              {% for t in r.ready %}
+              <tr><td><code>{{ t.host }}</code></td><td>{{ t.vendor }}</td><td>{{ t.sites }}</td><td>{{ pq_cell(t.state) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <p>The servers that are not post-quantum cluster around a handful of analytics, advertising and monitoring vendors.</p>
+          <div class="tablebox">
+          <table>
+            <caption>Third-party servers that are not post-quantum, by how many top home pages connect to them</caption>
+            <thead><tr><th scope="col">Server</th><th scope="col">Vendor</th><th scope="col">Home pages</th><th scope="col">Key exchange</th></tr></thead>
+            <tbody>
+              {% for t in r.holdouts %}
+              <tr><td><code>{{ t.host }}</code></td><td>{{ t.vendor }}</td><td>{{ t.sites }}</td><td>{{ pq_cell(t.state) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section id="own" aria-labelledby="h-own">
+          <h2 id="h-own"><span class="n">06</span>Often the side door is your own</h2>
+          <p>In {{ r.own_count }} of the {{ n.side_door }} side-door cases, at least one server that is not post-quantum belongs to the same company as the website, just on a different domain (by our reading of who owns each domain). These are the easiest to fix, because no vendor has to move.</p>
+          <ul>
+            {% for o in r.own_examples %}<li><code>{{ o.site }}</code> connects to <code>{{ o.host }}</code> ({{ o.note }}).</li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section id="check" aria-labelledby="h-check">
+          <h2 id="h-check"><span class="n">07</span>Check your own site</h2>
+          <p>The connection graph does the same thing for any domain: it grades the site and every server its home page connects to, and shows you the weakest link. It is free, needs no sign-up, and uses the same code as this study.</p>
+          <p><a class="btn btn-primary" href="/graph">Map your site’s connections</a></p>
+          <p class="muted">Running a vendor on the list above? Enabling <code>X25519MLKEM768</code> on your TLS terminator fixes it for every site that embeds you.{% if r.platforms_ready %} In this study it was already on for {% for pl in r.platforms_ready %}{{ pl.pq_pct }}% of the {{ pl.servers }} servers on {{ pl.name }}{% if not loop.last %}{{ ", " if not loop.revindex == 2 else " and " }}{% endif %}{% endfor %}.{% endif %}</p>
+        </section>
+
+        <section id="method" aria-labelledby="h-method">
+          <h2 id="h-method"><span class="n">08</span>How we measured</h2>
+          <ul>
+            <li><strong>The list.</strong> The top 1,000 domains of the <a href="https://tranco-list.eu/list/{{ r.tranco_list }}/1000000" rel="noopener noreferrer">Tranco list {{ r.tranco_list }}</a>, a research ranking that averages five popularity sources over 30 days (to {{ r.tranco_end }}).</li>
+            <li><strong>Websites.</strong> We fetched each domain’s home page over HTTPS (the bare domain, then <code>www.</code>), following same-site redirects. {{ n.websites }} returned a page. The rest are infrastructure names with no website or no HTTPS ({{ n.excluded_no_https }}), redirect to another domain ({{ n.excluded_offsite }}), or returned an HTTP error, mostly bot protection ({{ n.excluded_http_error }}). {{ n.unknown_primary }} more could not be graded.</li>
+            <li><strong>Connections.</strong> From the HTML we take every server the page loads (scripts, styles, fonts, images, frames, media), every connection it asks for ahead of time (preconnect, preload) and where its forms submit. We do not run JavaScript, so the real number of connections is higher: every count here is a minimum. This is the same code as the connection graph, which shows up to 12 servers per page; the study allowed 60.</li>
+            <li><strong>Key exchange.</strong> Each server was scanned once for the whole study ({{ "{:,}".format(n.endpoints) }} servers) with the Post-Quantum Checkup engine and its usual grading. “Post-quantum” means a browser-like hello offering <code>X25519MLKEM768</code> next to classical groups got the hybrid. Anything else is what a browser gets: classical.</li>
+            <li><strong>Verification.</strong> Every server named on this page was re-checked with OpenSSL {{ r.openssl_version }}, a separate TLS implementation, offering key shares for both <code>X25519MLKEM768</code> and <code>X25519</code> like Chrome does: {{ r.verified_named }} of {{ r.verified_named }} agree. So does a random sample of {{ r.verified_sample }} website verdicts.</li>
+            <li><strong>Repeatability.</strong> We scanned everything twice, hours apart: {{ n.retest_identical_pct }}% of {{ "{:,}".format(n.retest_compared) }} verdicts were identical. The {{ n.inconsistent }} servers that answered differently, between the scans or during the OpenSSL re-check, run a mix of configurations behind one name. We count them as unknown, never as post-quantum or classical.</li>
+            <li><strong>Limits.</strong> One vantage point and one moment: results can differ by region, and any site can change tomorrow. Sites unreachable from our vantage point are missing. We grade key exchange only.</li>
+            <li><strong>Politeness.</strong> One home-page request per domain, each server contacted once for the whole study, and a User-Agent that names the study and links here.</li>
+          </ul>
+        </section>
+
+        <section id="data" aria-labelledby="h-data">
+          <h2 id="h-data"><span class="n">09</span>Data and code</h2>
+          <p>The scanner, the analysis, the verification script and the raw results for every domain and server are open source: <a href="{{ site.repo_url }}/tree/main/research/top-sites-2026-12" rel="noopener noreferrer">research/top-sites-2026-12</a> on GitHub. Found a mistake? Open an issue and we will correct it here.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,351 @@
+{
+ "scanned_date": "8 December 2026 (UTC)",
+ "scanned_month": "December 2026",
+ "tranco_list": "648YX",
+ "tranco_end": "7 December 2026",
+ "openssl_version": "3.6.5",
+ "verified_named": 51,
+ "verified_sample": 44,
+ "n": {
+  "domains": 1000,
+  "websites": 453,
+  "known": 450,
+  "unknown_primary": 3,
+  "primary_pq": 360,
+  "primary_pq_pct": 80.0,
+  "classical": 52,
+  "classical_pct": 11.6,
+  "no_tls13": 38,
+  "no_tls13_pct": 8.4,
+  "sites_with_tp": 362,
+  "sites_with_tp_pct": 79.9,
+  "pq_with_tp": 292,
+  "side_door": 42,
+  "side_door_pct": 14.4,
+  "side_door_one_in": 7,
+  "side_door_ab": 42,
+  "side_door_direct": 28,
+  "side_door_direct_pct": 9.6,
+  "side_door_direct_one_in": 10,
+  "side_door_hint_or_form_only": 14,
+  "primary_df_pct": 20.0,
+  "weakest_df_pct": 31.3,
+  "a_or_b_to_d_or_f": 51,
+  "unique_tp": 712,
+  "unique_tp_pq_pct": 79.5,
+  "endpoints": 1643,
+  "retest_compared": 1580,
+  "retest_identical_pct": 99.8,
+  "inconsistent": 4,
+  "excluded_no_https": 296,
+  "excluded_offsite": 115,
+  "excluded_http_error": 136
+ },
+ "ready": [
+  {
+   "host": "www.googletagmanager.com",
+   "sites": 117,
+   "vendor": "Google Tag Manager",
+   "state": "pq"
+  },
+  {
+   "host": "fonts.googleapis.com",
+   "sites": 43,
+   "vendor": "Google Fonts (stylesheets)",
+   "state": "pq"
+  },
+  {
+   "host": "cdn.cookielaw.org",
+   "sites": 34,
+   "vendor": "OneTrust cookie banner",
+   "state": "pq"
+  },
+  {
+   "host": "fonts.gstatic.com",
+   "sites": 31,
+   "vendor": "Google Fonts (font files)",
+   "state": "pq"
+  },
+  {
+   "host": "static.cloudflareinsights.com",
+   "sites": 26,
+   "vendor": "Cloudflare Web Analytics",
+   "state": "pq"
+  },
+  {
+   "host": "securepubads.g.doubleclick.net",
+   "sites": 24,
+   "vendor": "Google Ad Manager",
+   "state": "pq"
+  },
+  {
+   "host": "www.google.com",
+   "sites": 22,
+   "vendor": "Google",
+   "state": "pq"
+  },
+  {
+   "host": "assets.adobedtm.com",
+   "sites": 18,
+   "vendor": "Adobe tags (Launch)",
+   "state": "pq"
+  },
+  {
+   "host": "cdn.jsdelivr.net",
+   "sites": 12,
+   "vendor": "jsDelivr",
+   "state": "pq"
+  },
+  {
+   "host": "ajax.googleapis.com",
+   "sites": 11,
+   "vendor": "Google Hosted Libraries",
+   "state": "pq"
+  }
+ ],
+ "holdouts": [
+  {
+   "host": "mc.yandex.ru",
+   "vendor": "Yandex Metrica",
+   "sites": 7,
+   "state": "classical"
+  },
+  {
+   "host": "top-fwz1.mail.ru",
+   "vendor": "Top@Mail.Ru counter (VK)",
+   "sites": 5,
+   "state": "classical"
+  },
+  {
+   "host": "g.alicdn.com",
+   "vendor": "Alibaba CDN",
+   "sites": 4,
+   "state": "classical"
+  },
+  {
+   "host": "www.clarity.ms",
+   "vendor": "Microsoft Clarity",
+   "sites": 4,
+   "state": "no_tls13"
+  },
+  {
+   "host": "cdn.speedcurve.com",
+   "vendor": "SpeedCurve",
+   "sites": 3,
+   "state": "no_tls13"
+  },
+  {
+   "host": "api.s.mindbox.ru",
+   "vendor": "Mindbox",
+   "sites": 2,
+   "state": "classical"
+  },
+  {
+   "host": "bat.bing.com",
+   "vendor": "Microsoft Advertising (Bing)",
+   "sites": 2,
+   "state": "classical"
+  },
+  {
+   "host": "fastlane.rubiconproject.com",
+   "vendor": "Magnite",
+   "sites": 2,
+   "state": "classical"
+  },
+  {
+   "host": "ib.adnxs.com",
+   "vendor": "Xandr ad server (Microsoft)",
+   "sites": 2,
+   "state": "no_tls13"
+  },
+  {
+   "host": "static.ws.126.net",
+   "vendor": "NetEase",
+   "sites": 2,
+   "state": "classical"
+  },
+  {
+   "host": "touchpoints.app.cloud.gov",
+   "vendor": "U.S. GSA Touchpoints",
+   "sites": 2,
+   "state": "classical"
+  }
+ ],
+ "side_examples": [
+  {
+   "site": "microsoft.com",
+   "landing": "www.microsoft.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "bat.bing.com",
+    "www.clarity.ms"
+   ]
+  },
+  {
+   "site": "cnn.com",
+   "landing": "www.cnn.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "ib.adnxs.com"
+   ]
+  },
+  {
+   "site": "ikea.com",
+   "landing": "www.ikea.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "browser.sentry-cdn.com"
+   ]
+  },
+  {
+   "site": "foxnews.com",
+   "landing": "www.foxnews.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "fastlane.rubiconproject.com",
+    "hbopenbid.pubmatic.com"
+   ]
+  },
+  {
+   "site": "primevideo.com",
+   "landing": "www.primevideo.com",
+   "grade": "B",
+   "weakest": "F",
+   "hosts": [
+    "fls-na.amazon.com"
+   ]
+  },
+  {
+   "site": "vimeo.com",
+   "landing": "vimeo.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "f.vimeocdn.com",
+    "i.vimeocdn.com"
+   ]
+  },
+  {
+   "site": "intuit.com",
+   "landing": "www.intuit.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "assets.intuitcdn.net",
+    "hostedseal.trustarc.com"
+   ]
+  },
+  {
+   "site": "latimes.com",
+   "landing": "www.latimes.com",
+   "grade": "A",
+   "weakest": "F",
+   "hosts": [
+    "cdn.speedcurve.com"
+   ]
+  }
+ ],
+ "own_count": 18,
+ "own_examples": [
+  {
+   "site": "microsoft.com",
+   "host": "bat.bing.com",
+   "note": "Microsoft’s own ad tag; certificate issued to Microsoft Corporation"
+  },
+  {
+   "site": "msn.com",
+   "host": "c.bing.com",
+   "note": "Microsoft; certificate issued to Microsoft Corporation"
+  },
+  {
+   "site": "alibaba.com",
+   "host": "g.alicdn.com",
+   "note": "Alibaba’s CDN; certificate issued to Alibaba"
+  },
+  {
+   "site": "intuit.com",
+   "host": "assets.intuitcdn.net",
+   "note": "Intuit’s CDN; certificate issued to Intuit Inc."
+  },
+  {
+   "site": "vimeo.com",
+   "host": "f.vimeocdn.com",
+   "note": "Vimeo’s CDN; its certificate also covers vimeo.com"
+  },
+  {
+   "site": "weather.com",
+   "host": "s.w-x.co",
+   "note": "its certificate also covers weather.com"
+  },
+  {
+   "site": "primevideo.com",
+   "host": "fls-na.amazon.com",
+   "note": "Amazon, which runs Prime Video"
+  }
+ ],
+ "no_tls13_examples": [
+  "nbcnews.com",
+  "mit.edu",
+  "opera.com",
+  "huawei.com",
+  "genius.com"
+ ],
+ "platforms": [
+  {
+   "name": "Cloudflare",
+   "servers": 333,
+   "pq_pct": 97
+  },
+  {
+   "name": "Akamai",
+   "servers": 66,
+   "pq_pct": 95
+  },
+  {
+   "name": "Fastly",
+   "servers": 166,
+   "pq_pct": 83
+  },
+  {
+   "name": "Amazon CloudFront",
+   "servers": 366,
+   "pq_pct": 98
+  },
+  {
+   "name": "Google Cloud Load Balancing",
+   "servers": 65,
+   "pq_pct": 100
+  },
+  {
+   "name": "Azure Front Door",
+   "servers": 17,
+   "pq_pct": 100
+  }
+ ],
+ "platforms_ready": [
+  {
+   "name": "Cloudflare",
+   "servers": 333,
+   "pq_pct": 97
+  },
+  {
+   "name": "Akamai",
+   "servers": 66,
+   "pq_pct": 95
+  },
+  {
+   "name": "Amazon CloudFront",
+   "servers": 366,
+   "pq_pct": 98
+  },
+  {
+   "name": "Google Cloud Load Balancing",
+   "servers": 65,
+   "pq_pct": 100
+  }
+ ]
+}

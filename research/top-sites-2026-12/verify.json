@@ -1,0 +1,410 @@
+[
+ {
+  "host": "ajax.googleapis.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "api.s.mindbox.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "assets.adobedtm.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "assets.intuitcdn.net",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "bat.bing.com",
+  "protocol": "TLSv1.3",
+  "group": "ECDH, secp384r1, 384 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "browser.sentry-cdn.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "c.bing.com",
+  "protocol": "TLSv1.3",
+  "group": "ECDH, secp384r1, 384 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "cdn.cookielaw.org",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "cdn.jsdelivr.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "cdn.speedcurve.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "cmp.prisa.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "f.vimeocdn.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "fastlane.rubiconproject.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "fls-na.amazon.com",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "fonts.googleapis.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "fonts.gstatic.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "g.alicdn.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "genius.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "global-static.wpscdn.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "hbopenbid.pubmatic.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "hostedseal.trustarc.com",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "i.vimeocdn.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "ib.adnxs.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "img.lemde.fr",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "l-stat.livejournal.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "mc.yandex.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "me.jsuol.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "pi.tedcdn.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "pm.web.proxad.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "s.w-x.co",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "securepubads.g.doubleclick.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "static.cloudflareinsights.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "static.ws.126.net",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "top-fwz1.mail.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "touchpoints.app.cloud.gov",
+  "protocol": "TLSv1.3",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "v.wpimg.pl",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical"
+ },
+ {
+  "host": "vimeo.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "web.mit.edu",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "www.clarity.ms",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "www.cnn.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.foxnews.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.google.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.googletagmanager.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.huawei.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "www.ikea.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.intuit.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.latimes.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.microsoft.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ },
+ {
+  "host": "www.nbcnews.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "www.opera.com",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13"
+ },
+ {
+  "host": "www.primevideo.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq"
+ }
+]

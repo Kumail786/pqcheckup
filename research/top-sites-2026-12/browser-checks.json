@@ -1,0 +1,75 @@
+{
+ "method": "Each home page requested and loaded in Chromium (Playwright), waited 10-15 s with no interaction (no cookie consent given), then listed the hosts in performance.getEntriesByType('resource'). Checked for every NAMED website whose non-post-quantum server is referenced only by a preconnect hint.",
+ "checked_at": "2026-12-08T21:12Z..21:16Z",
+ "sites": {
+  "microsoft.com": {
+   "confirmed": [
+    "bat.bing.com",
+    "www.clarity.ms"
+   ],
+   "not_seen": [],
+   "requested": "https://www.microsoft.com/"
+  },
+  "cnn.com": {
+   "confirmed": [
+    "ib.adnxs.com"
+   ],
+   "not_seen": [
+    "segment-data-us-east.zqtk.net"
+   ],
+   "requested": "https://www.cnn.com/"
+  },
+  "salesforce.com": {
+   "confirmed": [],
+   "not_seen": [
+    "service.force.com"
+   ],
+   "requested": "https://www.salesforce.com/"
+  },
+  "cisco.com": {
+   "confirmed": [],
+   "not_seen": [
+    "ciscosystemsinc.tt.omtrdc.net"
+   ],
+   "requested": "https://www.cisco.com/"
+  },
+  "foxnews.com": {
+   "confirmed": [
+    "fastlane.rubiconproject.com",
+    "hbopenbid.pubmatic.com"
+   ],
+   "not_seen": [
+    "c2shb.ssp.yahoo.com"
+   ],
+   "requested": "https://www.foxnews.com/"
+  },
+  "hp.com": {
+   "confirmed": [],
+   "not_seen": [
+    "hpww.tt.omtrdc.net"
+   ],
+   "requested": "https://www.hp.com/"
+  },
+  "msn.com": {
+   "confirmed": [
+    "c.bing.com"
+   ],
+   "not_seen": [],
+   "requested": "https://www.msn.com/"
+  },
+  "alibaba.com": {
+   "confirmed": [
+    "g.alicdn.com"
+   ],
+   "not_seen": [],
+   "requested": "https://www.alibaba.com/"
+  },
+  "bsky.app": {
+   "confirmed": [],
+   "not_seen": [
+    "bsky.social"
+   ],
+   "requested": "https://bsky.app/"
+  }
+ }
+}

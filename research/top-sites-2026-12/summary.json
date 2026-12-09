@@ -1,0 +1,673 @@
+{
+  "tranco_list": "648YX",
+  "tranco_window": "2026-11-08..2026-12-07",
+  "scanned_from": "2026-12-08T21:03:26Z",
+  "scanned_to": "2026-12-08T21:09:08Z",
+  "domains": 1000,
+  "page_outcomes": {
+    "ok": 453,
+    "offsite_redirect": 115,
+    "no_https": 296,
+    "http_error": 136
+  },
+  "endpoints_scanned": 1643,
+  "retest_compared": 1580,
+  "retest_identical": 1577,
+  "retest_identical_pct": 99.8,
+  "retest_inconsistent": [
+    "accdn.lpsnmedia.net:443",
+    "globalsign.com:443",
+    "stc.uol.com:443"
+  ],
+  "verify_changed": [
+    "lptag.liveperson.net:443"
+  ],
+  "inconsistent_total": 4,
+  "websites": 453,
+  "websites_primary_known": 450,
+  "primary_pq": 360,
+  "primary_pq_pct": 80.0,
+  "primary_kex": {
+    "pq_default": 360,
+    "classical_only": 52,
+    "no_tls13": 38
+  },
+  "primary_classical_pct": 11.6,
+  "primary_no_tls13_pct": 8.4,
+  "primary_grades": {
+    "B": 53,
+    "A": 307,
+    "D": 52,
+    "F": 38
+  },
+  "weakest_grades": {
+    "B": 193,
+    "F": 69,
+    "A": 115,
+    "D": 72,
+    "C": 1
+  },
+  "primary_df": 90,
+  "primary_df_pct": 20.0,
+  "weakest_df": 141,
+  "weakest_df_pct": 31.3,
+  "origins_per_site_median": 3,
+  "tp_per_site_median": 2,
+  "sites_with_tp": 362,
+  "sites_with_tp_pct": 79.9,
+  "sites_capped": 0,
+  "categories": {
+    "all_pq": 309,
+    "side_door": 42,
+    "front_door_classical": 90,
+    "first_party_gap": 9
+  },
+  "pq_sites_with_tp": 292,
+  "side_door": 42,
+  "side_door_pct": 14.4,
+  "side_door_ref_kinds": {
+    "preconnect": 37,
+    "image": 21,
+    "script": 17,
+    "preload": 11,
+    "style": 4,
+    "font": 3,
+    "form": 1,
+    "media": 1
+  },
+  "side_door_direct": 28,
+  "side_door_direct_pct": 9.6,
+  "side_door_hint_or_form_only": 14,
+  "a_or_b_to_d_or_f": 51,
+  "unique_tp_origins": 712,
+  "unique_tp_states": {
+    "pq": 552,
+    "not_pq": 142,
+    "unknown": 18
+  },
+  "unique_tp_pq_pct": 79.5,
+  "top_not_pq_tp_origins": [
+    {
+      "host": "mc.yandex.ru",
+      "sites": 7,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "top-fwz1.mail.ru",
+      "sites": 5,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": [
+        "nginx"
+      ]
+    },
+    {
+      "host": "g.alicdn.com",
+      "sites": 4,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "www.clarity.ms",
+      "sites": 4,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": [
+        "nginx"
+      ]
+    },
+    {
+      "host": "cdn.speedcurve.com",
+      "sites": 3,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": [
+        "Fastly"
+      ]
+    },
+    {
+      "host": "api.s.mindbox.ru",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "bat.bing.com",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "secp256r1",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "fastlane.rubiconproject.com",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": [
+        "nginx"
+      ]
+    },
+    {
+      "host": "ib.adnxs.com",
+      "sites": 2,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": [
+        "nginx"
+      ]
+    },
+    {
+      "host": "ic-ut-nss.cdnsolutions.media",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "ic-vrm-nss.cdnsolutions.media",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "ic-vt-nss.cdnsolutions.media",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "static.ws.126.net",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "touchpoints.app.cloud.gov",
+      "sites": 2,
+      "kex": "classical_only",
+      "group": "secp256r1",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "1cycytkm.p.crcdn.pro",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "abroadad.cache.wpscdn.com",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": [
+        "Amazon CloudFront"
+      ]
+    },
+    {
+      "host": "api.sail-personalize.com",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": [
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "host": "assets.intuitcdn.net",
+      "sites": 1,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": [
+        "Akamai"
+      ]
+    },
+    {
+      "host": "assets.nflxext.com",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "at.alicdn.com",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "boxinc.tt.omtrdc.net",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "browser.sentry-cdn.com",
+      "sites": 1,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": []
+    },
+    {
+      "host": "bsky.social",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": [
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "host": "c.bing.com",
+      "sites": 1,
+      "kex": "classical_only",
+      "group": "secp256r1",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "host": "c2shb.ssp.yahoo.com",
+      "sites": 1,
+      "kex": "no_tls13",
+      "group": null,
+      "grade": "F",
+      "platforms": [
+        "AWS Elastic Load Balancing"
+      ]
+    }
+  ],
+  "top_not_pq_providers": [
+    {
+      "provider": "yandex.ru",
+      "sites": 7
+    },
+    {
+      "provider": "mail.ru",
+      "sites": 5
+    },
+    {
+      "provider": "alicdn.com",
+      "sites": 4
+    },
+    {
+      "provider": "clarity.ms",
+      "sites": 4
+    },
+    {
+      "provider": "bing.com",
+      "sites": 3
+    },
+    {
+      "provider": "omtrdc.net",
+      "sites": 3
+    },
+    {
+      "provider": "speedcurve.com",
+      "sites": 3
+    },
+    {
+      "provider": "126.net",
+      "sites": 2
+    },
+    {
+      "provider": "adnxs.com",
+      "sites": 2
+    },
+    {
+      "provider": "cdnsolutions.media",
+      "sites": 2
+    },
+    {
+      "provider": "cloud.gov",
+      "sites": 2
+    },
+    {
+      "provider": "liadm.com",
+      "sites": 2
+    },
+    {
+      "provider": "mindbox.ru",
+      "sites": 2
+    },
+    {
+      "provider": "rubiconproject.com",
+      "sites": 2
+    },
+    {
+      "provider": "sentry-cdn.com",
+      "sites": 2
+    }
+  ],
+  "sole_blockers": [
+    {
+      "host": "cdn.speedcurve.com",
+      "sites": 2
+    },
+    {
+      "host": "s.w-x.co",
+      "sites": 1
+    },
+    {
+      "host": "cdn.userway.org",
+      "sites": 1
+    },
+    {
+      "host": "service.force.com",
+      "sites": 1
+    },
+    {
+      "host": "hpww.tt.omtrdc.net",
+      "sites": 1
+    },
+    {
+      "host": "play.vidyard.com",
+      "sites": 1
+    },
+    {
+      "host": "search.yahoo.com",
+      "sites": 1
+    },
+    {
+      "host": "www.clarity.ms",
+      "sites": 1
+    },
+    {
+      "host": "fastlane.rubiconproject.com",
+      "sites": 1
+    },
+    {
+      "host": "touchpoints.app.cloud.gov",
+      "sites": 1
+    },
+    {
+      "host": "me.jsuol.com",
+      "sites": 1
+    },
+    {
+      "host": "boxinc.tt.omtrdc.net",
+      "sites": 1
+    },
+    {
+      "host": "browser.sentry-cdn.com",
+      "sites": 1
+    },
+    {
+      "host": "fls-na.amazon.com",
+      "sites": 1
+    },
+    {
+      "host": "img.lemde.fr",
+      "sites": 1
+    }
+  ],
+  "most_common_tp_origins": [
+    {
+      "origin": "www.googletagmanager.com:443",
+      "sites": 117,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "fonts.googleapis.com:443",
+      "sites": 43,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "cdn.cookielaw.org:443",
+      "sites": 34,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Cloudflare"
+      ]
+    },
+    {
+      "origin": "fonts.gstatic.com:443",
+      "sites": 31,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "static.cloudflareinsights.com:443",
+      "sites": 26,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "securepubads.g.doubleclick.net:443",
+      "sites": 24,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "www.google.com:443",
+      "sites": 22,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": [
+        "Google Front End"
+      ]
+    },
+    {
+      "origin": "assets.adobedtm.com:443",
+      "sites": 18,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Akamai"
+      ]
+    },
+    {
+      "origin": "cdn.jsdelivr.net:443",
+      "sites": 12,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": [
+        "Cloudflare",
+        "Fastly"
+      ]
+    },
+    {
+      "origin": "ajax.googleapis.com:443",
+      "sites": 11,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "cdnjs.cloudflare.com:443",
+      "sites": 11,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Cloudflare"
+      ]
+    },
+    {
+      "origin": "accounts.google.com:443",
+      "sites": 8,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "cdn.prod.website-files.com:443",
+      "sites": 8,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": [
+        "Cloudflare"
+      ]
+    },
+    {
+      "origin": "d3e54v103j8qbb.cloudfront.net:443",
+      "sites": 8,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": [
+        "Amazon CloudFront",
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "origin": "use.typekit.net:443",
+      "sites": 8,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "nginx"
+      ]
+    },
+    {
+      "origin": "www.google-analytics.com:443",
+      "sites": 8,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "cdn.sanity.io:443",
+      "sites": 7,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Google Cloud Load Balancing"
+      ]
+    },
+    {
+      "origin": "mc.yandex.ru:443",
+      "sites": 7,
+      "kex": "classical_only",
+      "group": "x25519",
+      "grade": "D",
+      "platforms": []
+    },
+    {
+      "origin": "rum.hlx.page:443",
+      "sites": 7,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Fastly"
+      ]
+    },
+    {
+      "origin": "sb.scorecardresearch.com:443",
+      "sites": 7,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Amazon CloudFront",
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "origin": "www.gstatic.com:443",
+      "sites": 7,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": []
+    },
+    {
+      "origin": "cmp.osano.com:443",
+      "sites": 6,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Amazon CloudFront",
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "origin": "code.jquery.com:443",
+      "sites": 6,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "B",
+      "platforms": [
+        "Fastly",
+        "nginx"
+      ]
+    },
+    {
+      "origin": "consent.trustarc.com:443",
+      "sites": 6,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Amazon CloudFront",
+        "AWS Elastic Load Balancing"
+      ]
+    },
+    {
+      "origin": "dev.visualwebsiteoptimizer.com:443",
+      "sites": 6,
+      "kex": "pq_default",
+      "group": "X25519MLKEM768",
+      "grade": "A",
+      "platforms": [
+        "Google Cloud Load Balancing"
+      ]
+    }
+  ]
+}

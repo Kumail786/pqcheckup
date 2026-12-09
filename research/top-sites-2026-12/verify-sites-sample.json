@@ -1,0 +1,407 @@
+[
+ {
+  "host": "www.latimes.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.gov.uk",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "mixpanel.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.cnbc.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.welt.de",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.afternic.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.doi.org",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.dreamhost.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.google.com.hk",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.uber.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.python.org",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.figma.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "flickr.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "registrar-servers.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "www.inmobi.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519MLKEM768",
+  "tls13": true,
+  "openssl_verdict": "pq",
+  "claim": "pq",
+  "agree": true
+ },
+ {
+  "host": "nic.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "reg.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "m365.cloud.microsoft",
+  "protocol": "TLSv1.3",
+  "group": "ECDH, secp384r1, 384 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "eye4.cn",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.dbankcloud.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.netangels.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.yahoo.co.jp",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.washington.edu",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "global.jd.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.gosuslugi.ru",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.163.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.netease.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "uk.com",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.sina.com.cn",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.vivo.com.cn",
+  "protocol": "TLSv1.3",
+  "group": "X25519, 253 bits",
+  "tls13": true,
+  "openssl_verdict": "classical",
+  "claim": "classical",
+  "agree": true
+ },
+ {
+  "host": "www.opera.com",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.drom.ru",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.rustore.ru",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.hichina.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.businessinsider.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "web.mit.edu",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "alidns.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "ip-api.com",
+  "protocol": null,
+  "group": null,
+  "tls13": false,
+  "openssl_verdict": "unreachable",
+  "claim": "no_tls13",
+  "agree": false
+ },
+ {
+  "host": "amplitude.com",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "newrelic.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.corriere.it",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "vivoglobal.com",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "selectel.ru",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "linktr.ee",
+  "protocol": "TLSv1.2",
+  "group": "X25519, 253 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ },
+ {
+  "host": "www.ntp.org",
+  "protocol": "TLSv1.2",
+  "group": "ECDH, prime256v1, 256 bits",
+  "tls13": false,
+  "openssl_verdict": "no_tls13",
+  "claim": "no_tls13",
+  "agree": true
+ }
+]

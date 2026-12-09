@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Post-Quantum Checkup: post-quantum readiness check{% endblock %}</title>
-<meta name="description" content="Free check: does your website already use post-quantum key exchange? Get an A–F grade, the exact fix for your platform and the deadlines that apply to you.">
+<meta name="description" content="{% block description %}Free check: does your website already use post-quantum key exchange? Get an A–F grade, the exact fix for your platform and the deadlines that apply to you.{% endblock %}">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f4ee">
 {% block robots %}{% endblock %}
@@ -52,6 +52,7 @@
           <li><a href="/code">Check code</a></li>
           <li><a href="/audit">Full audit</a></li>
           <li><a href="/about#grading">How we grade</a></li>
+          <li><a href="/research/post-quantum-top-1000">Top 1,000 websites study</a></li>
         </ul>
       </nav>
       <nav aria-labelledby="footer-trust">
