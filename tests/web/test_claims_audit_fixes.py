@@ -25,7 +25,7 @@ import pytest
 
 from pqcheckup.net import mlkem_share
 from pqcheckup.web import admin, content
-from pqcheckup.web.jobs import handshake_time
+from pqcheckup.web.jobs import handshake_time, new_scan_id
 from pqcheckup.web.security import ROBOTS_NOINDEX, ip_hash, log_ref
 from pqcheckup.web.views import format_ts
 from tests.web.conftest import Web, make_zip
@@ -277,6 +277,13 @@ def test_admin_leads_delete(web: Web, capsys: pytest.CaptureFixture[str]) -> Non
     assert ("lead_submitted", None) in _event_refs(web)
     assert _admin(web, "leads", "delete", str(lead.id), "--yes") == 1
     assert f"no lead #{lead.id}" in capsys.readouterr().out
+
+
+def test_new_scan_id_never_starts_with_a_dash(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `pqcheckup-admin results delete -abc...` reads the id as an option: no id may start with "-".
+    drawn = iter(["-" + "a" * 21, "b" * 22])
+    monkeypatch.setattr("pqcheckup.web.jobs.secrets.token_urlsafe", lambda _n: next(drawn))
+    assert new_scan_id() == "b" * 22
 
 
 def test_admin_results_delete_removes_copies_events_and_cache(

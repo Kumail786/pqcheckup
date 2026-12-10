@@ -109,8 +109,15 @@ def _split_target(target: str) -> tuple[str, int]:
 
 
 def new_scan_id() -> str:
-    """128 random bits, URL-safe: 22 characters matching ``^[A-Za-z0-9_-]{22}$``."""
-    return secrets.token_urlsafe(16)
+    """128 random bits, URL-safe: 22 characters matching ``^[A-Za-z0-9_-]{22}$``.
+
+    Never starts with ``-``: a command line reads that as an option, so
+    ``pqcheckup-admin results delete <id>`` failed for about 1 id in 64.
+    """
+    while True:
+        scan_id = secrets.token_urlsafe(16)
+        if not scan_id.startswith("-"):
+            return scan_id
 
 
 class Busy(Exception):
