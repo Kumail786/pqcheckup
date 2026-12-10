@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from types import MappingProxyType
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 DEFAULT_USER_AGENT = f"pqcheckup/{VERSION} (post-quantum readiness check)"
 DEFAULT_SSH_IDENT = f"SSH-2.0-pqcheckup_{VERSION}"
 PROJECT_URL = ""  # set when the public repository exists

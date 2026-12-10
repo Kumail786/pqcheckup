@@ -11,7 +11,7 @@ to check a host on its own network passes ``allow_private=True`` explicitly.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TypedDict
 
 from pqcheckup import api
 from pqcheckup.models import IpPolicy, ScanOptions
@@ -20,9 +20,64 @@ HOSTED_URL = "https://pqcheckup.com"
 _MAX_DEADLINES = 8
 
 
+class Deadline(TypedDict):
+    """A compliance deadline that applies to the findings (primary sources only)."""
+
+    title: str
+    framework: str
+    date: str  # ISO date, YYYY-MM-DD
+    days_remaining: int
+
+
+class WebsiteResult(TypedDict):
+    """What ``check_website`` returns."""
+
+    target: str
+    hosted_checker: str
+    grade: str  # A-F
+    headline: str
+    deadlines: list[Deadline]
+    report_markdown: str
+
+
+class CodeResult(TypedDict):
+    """What ``check_code`` returns."""
+
+    path: str
+    hosted_checker: str
+    grade: str  # A-F
+    headline: str
+    deadlines: list[Deadline]
+    report_markdown: str
+
+
+class Origin(TypedDict):
+    """One server in a connection graph: the site itself or an origin its page loads."""
+
+    host: str
+    port: int
+    source: str  # "page" for the site itself, else how the page referenced it
+    third_party: bool
+    grade: str  # A-F, or "?" when it could not be graded
+    post_quantum: bool | None  # None when not reachable or not gradeable
+    reachable: bool
+
+
+class ConnectionsResult(TypedDict):
+    """What ``check_connections`` returns."""
+
+    target: str
+    hosted_checker: str
+    weakest_grade: str
+    summary: str
+    primary: Origin
+    third_parties: list[Origin]
+    not_post_quantum: list[str]
+
+
 def _summarize(report: Any) -> dict[str, Any]:
     summary = report.summary
-    deadlines = [
+    deadlines: list[Deadline] = [
         {
             "title": d.title,
             "framework": d.framework,
@@ -46,7 +101,7 @@ def check_website(
     port: int = 443,
     include_ssh: bool = False,
     allow_private: bool = False,
-) -> dict[str, Any]:
+) -> WebsiteResult:
     """Check whether a website is ready for post-quantum cryptography.
 
     Returns the A-F grade, a plain-language headline, the compliance deadlines that apply, and the
@@ -65,7 +120,7 @@ def check_website(
     return {"target": domain.strip(), "hosted_checker": HOSTED_URL, **_summarize(report)}
 
 
-def _node(n: Any) -> dict[str, Any]:
+def _node(n: Any) -> Origin:
     return {
         "host": n.host,
         "port": n.port,
@@ -82,7 +137,7 @@ def check_connections(
     *,
     max_origins: int = 12,
     allow_private: bool = False,
-) -> dict[str, Any]:
+) -> ConnectionsResult:
     """Check a site AND the external origins its home page loads (CDNs, fonts, analytics, APIs).
 
     A site can be post-quantum on its own domain yet still pull in resources from other origins that
@@ -120,7 +175,7 @@ def check_connections(
     }
 
 
-def check_code(path: str) -> dict[str, Any]:
+def check_code(path: str) -> CodeResult:
     """Scan a local directory or ``.zip`` for quantum-vulnerable cryptography.
 
     Looks at source, configs (nginx, Apache, OpenSSH, OpenSSL, Terraform…), dependencies and

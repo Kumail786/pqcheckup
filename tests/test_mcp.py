@@ -166,3 +166,21 @@ def test_server_builds_when_mcp_installed() -> None:
 
     server = build_server()
     assert server is not None
+
+
+def test_tool_definitions_describe_every_parameter_and_hint_read_only() -> None:
+    pytest.importorskip("mcp")
+    import asyncio
+
+    from pqcheckup.mcp.server import build_server
+
+    listed = asyncio.run(build_server().list_tools())
+    assert {t.name for t in listed} == {"check_website", "check_connections", "check_code"}
+    for tool in listed:
+        data = tool.model_dump(by_alias=True, exclude_none=True)
+        assert data["title"] and len(data["description"]) > 200
+        for name, prop in data["inputSchema"]["properties"].items():
+            assert prop.get("description"), f"{tool.name}.{name} has no description"
+        assert data["annotations"]["readOnlyHint"] is True
+        assert data["annotations"]["destructiveHint"] is False
+        assert data["outputSchema"]["properties"], f"{tool.name} has no output schema"
