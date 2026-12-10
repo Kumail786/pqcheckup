@@ -12,7 +12,15 @@ pipx install 'pqcheckup[mcp]'
 pip install 'pqcheckup[mcp]'
 ```
 
-This adds the `pqcheckup-mcp` command. It speaks MCP over stdio.
+This adds the `pqcheckup-mcp` command. It speaks MCP over stdio. `pqcheckup mcp` starts the same
+server, so it also runs without installing anything first:
+
+```sh
+uvx --with 'mcp>=2' pqcheckup mcp
+```
+
+The server is listed in the [Official MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.Kumail786/pqcheckup`.
 
 ## Point a client at it
 

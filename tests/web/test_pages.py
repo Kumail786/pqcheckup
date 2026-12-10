@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from pqcheckup.constants import VERSION
 from pqcheckup.risk import grading
 from pqcheckup.web import content
 from pqcheckup.web.guides import GUIDES
@@ -258,8 +259,10 @@ def test_about_renders_rubric_and_probes(web: Web) -> None:
         assert f"<td>{row['status']}</td>" not in text
     for row in caps:
         assert f"<td>{row['id']}</td>" not in text
-    assert "pqcheckup/0.1.0 (post-quantum readiness check; +http://localhost:8080/about)" in text
-    assert "SSH-2.0-pqcheckup_0.1.0" in text
+    assert (
+        f"pqcheckup/{VERSION} (post-quantum readiness check; +http://localhost:8080/about)" in text
+    )
+    assert f"SSH-2.0-pqcheckup_{VERSION}" in text
     if content.scanning_doc_table() is None:
         for name, _, _ in content.PROBES:
             assert name in text

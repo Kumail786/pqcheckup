@@ -50,6 +50,7 @@ An [MCP](https://modelcontextprotocol.io) server lets Claude Code, Claude Deskto
 MCP client run the check itself:
 ```sh
 pipx install 'pqcheckup[mcp]'   # adds `pqcheckup-mcp`
+uvx --with 'mcp>=2' pqcheckup mcp   # or run it without installing
 ```
 ```json
 { "mcpServers": { "pqcheckup": { "command": "pqcheckup-mcp" } } }

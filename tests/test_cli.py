@@ -263,3 +263,25 @@ def test_python_dash_m(tmp_path: Path) -> None:
     )
     assert proc.returncode == 0
     assert proc.stdout.strip() == f"pqcheckup {constants.VERSION}"
+
+
+def test_mcp_command_runs_the_same_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pqcheckup.mcp import server
+
+    calls: list[str] = []
+    monkeypatch.setattr(server, "main", lambda: calls.append("ran"))
+    assert cli.main(["mcp"]) == cli.EXIT_OK
+    assert calls == ["ran"]
+
+
+def test_mcp_command_without_the_mcp_package(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from pqcheckup.mcp import server
+
+    def missing() -> None:
+        raise SystemExit("The MCP server needs the 'mcp' package (>=2).")
+
+    monkeypatch.setattr(server, "main", missing)
+    assert cli.main(["mcp"]) == cli.EXIT_USAGE
+    assert "needs the 'mcp' package" in capsys.readouterr().err

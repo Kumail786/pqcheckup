@@ -9,12 +9,16 @@ pqcheckup scan [DOMAIN ...] [--ssh] [--port N] [--ssh-port N] [--code PATH] [--e
 pqcheckup code PATH [--exclude GLOB]... [--format ...] [--out DIR|-] [--fail-on ...]
              [--no-snippets] [--quiet]
 pqcheckup graph DOMAIN [--port N] [--max-origins N] [--public-only] [--timeout S]
+pqcheckup mcp
 pqcheckup --version
 ```
 
 `graph` grades the site and the external origins its home page references (CDNs, fonts, analytics,
 frames, APIs), then reports the weakest link. It reads the origins the HTML declares and follows one
 same-site redirect; it does not run JavaScript. Terminal output only (no report files).
+
+`mcp` runs the MCP server over stdio, the same as `pqcheckup-mcp` (see `docs/mcp.md`). It needs the
+`mcp` package: install the `[mcp]` extra, or run `uvx --with 'mcp>=2' pqcheckup mcp`.
 
 `python -m pqcheckup` works the same way.
 

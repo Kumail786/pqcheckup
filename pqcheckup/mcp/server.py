@@ -32,6 +32,7 @@ def build_server() -> Any:
         raise SystemExit(
             "The MCP server needs the 'mcp' package (>=2). Install it with:\n"
             "  pipx install 'pqcheckup[mcp]'\n"
+            "or run it without installing:  uvx --with 'mcp>=2' pqcheckup mcp\n"
             "or, in a virtualenv:  pip install 'pqcheckup[mcp]'"
         ) from exc
 

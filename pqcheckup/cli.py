@@ -158,6 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument(
         "--timeout", type=float, default=6.0, metavar="S", help="per-probe timeout in seconds"
     )
+    sub.add_parser("mcp", help="run the MCP server over stdio (needs the mcp package)")
     return parser
 
 
@@ -353,9 +354,25 @@ def _run_graph(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------- main
+def _run_mcp() -> int:
+    """Same server as the ``pqcheckup-mcp`` script, so ``uvx pqcheckup mcp`` can start it."""
+    from pqcheckup.mcp import server
+
+    try:
+        server.main()
+    except SystemExit as exc:  # the mcp package is missing: show how to install it
+        if isinstance(exc.code, str):
+            _err(exc.code)
+            return EXIT_USAGE
+        raise
+    return EXIT_OK
+
+
 def _run(args: argparse.Namespace) -> int:
     if args.command == "graph":
         return _run_graph(args)
+    if args.command == "mcp":
+        return _run_mcp()
 
     from pqcheckup import api
 
@@ -409,7 +426,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
         if args.command is None:
             parser.print_usage(sys.stderr)
-            _err("choose a command: scan, code or graph")
+            _err("choose a command: scan, code, graph or mcp")
             return EXIT_USAGE
         return _run(args)
     except SystemExit as exc:  # --version / --help

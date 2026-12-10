@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 import pytest
 
+from pqcheckup.constants import VERSION
 from pqcheckup.errors import BlockedAddress
 from pqcheckup.models import IpPolicy
 from pqcheckup.web.db import iso_at
@@ -51,7 +52,7 @@ def test_scanner_receives_safe_web_options(web: Web) -> None:
     assert options.frameworks == ("sama", "dora", "eu")
     assert options.shelf_life_years == 7.5
     assert options.user_agent == (
-        "pqcheckup/0.1.0 (post-quantum readiness check; +http://localhost:8080/about)"
+        f"pqcheckup/{VERSION} (post-quantum readiness check; +http://localhost:8080/about)"
     )
 
 
