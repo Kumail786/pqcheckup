@@ -28,7 +28,7 @@ WEB_MODULES = frozenset(
 INSTALL_HINT = """\
 {prog} needs the optional web dependencies (FastAPI, Uvicorn, Jinja2).
 Install the package with the "web" extra, for example:
-  pipx install --force 'pqcheckup[web] @ git+https://github.com/Kumail786/pqcheckup'
+  pipx install --force 'pqcheckup[web]'
 or, from a clone of the repository:
   pip install -e '.[web]'
 """

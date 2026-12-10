@@ -31,6 +31,12 @@ classifiers = [
 ]
 dependencies = ["cryptography>=49", "publicsuffixlist>=1.0"]
 
+[project.urls]
+Homepage = "https://pqcheckup.com"
+Source = "https://github.com/Kumail786/pqcheckup"
+Documentation = "https://github.com/Kumail786/pqcheckup/tree/main/docs"
+Issues = "https://github.com/Kumail786/pqcheckup/issues"
+
 [project.optional-dependencies]
 web = [
   "fastapi>=0.115",

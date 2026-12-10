@@ -7,7 +7,7 @@ It is a thin layer over the same engine the CLI and web app use, so results neve
 ## Install
 
 ```sh
-pipx install 'pqcheckup[mcp] @ git+https://github.com/Kumail786/pqcheckup'
+pipx install 'pqcheckup[mcp]'
 # or, in a virtualenv:
 pip install 'pqcheckup[mcp]'
 ```

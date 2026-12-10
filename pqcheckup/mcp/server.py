@@ -31,7 +31,7 @@ def build_server() -> Any:
     except ModuleNotFoundError as exc:  # pragma: no cover - exercised only without the extra
         raise SystemExit(
             "The MCP server needs the 'mcp' package (>=2). Install it with:\n"
-            "  pipx install 'pqcheckup[mcp] @ git+https://github.com/Kumail786/pqcheckup'\n"
+            "  pipx install 'pqcheckup[mcp]'\n"
             "or, in a virtualenv:  pip install 'pqcheckup[mcp]'"
         ) from exc
 

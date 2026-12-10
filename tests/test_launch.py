@@ -26,7 +26,7 @@ def test_missing_web_extra_is_explained(
     assert entry(["--help"]) == 1
     err = capsys.readouterr().err
     assert prog in err
-    assert "pqcheckup[web] @ git+https://github.com/Kumail786/pqcheckup" in err
+    assert "pipx install --force 'pqcheckup[web]'" in err
     assert "Traceback" not in err
 
 

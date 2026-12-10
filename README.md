@@ -6,8 +6,10 @@
 Post-quantum readiness checks for websites, SSH servers, certificates and code, in one
 plain-language report.
 
-> Status: **v0.1.0.** The hosted checker is live at https://pqcheckup.com. The package is not on
-> PyPI yet: install it from GitHub as shown below.
+> Status: **v0.1.0.** The hosted checker is live at https://pqcheckup.com, and the package is on
+> [PyPI](https://pypi.org/project/pqcheckup/).
+
+<!-- mcp-name: io.github.Kumail786/pqcheckup -->
 
 ## What it is
 Post-Quantum Checkup tells a non-expert whether their systems are ready for post-quantum cryptography and
@@ -31,14 +33,14 @@ and powers the hosted web app.
 ## Quickstart (CLI)
 Needs Python 3.11 or newer. [pipx](https://pipx.pypa.io/) keeps the tool in its own environment:
 ```sh
-pipx install git+https://github.com/Kumail786/pqcheckup
+pipx install pqcheckup
 pqcheckup scan example.com --ssh --format html,json,cbom,md --out ./pqcheckup-out
 pqcheckup code ./my-repo --format sarif,md --fail-on high
 pqcheckup graph example.com   # also grade the CDNs, fonts and APIs the page loads
 ```
 Only scan hosts you own or are authorized to test. The HTML report prints cleanly to PDF from a
 browser. To also run the web app locally, install the `web` extra:
-`pipx install --force 'pqcheckup[web] @ git+https://github.com/Kumail786/pqcheckup'`.
+`pipx install --force 'pqcheckup[web]'`.
 
 Exit codes: 0 OK · 1 a finding at or above `--fail-on` · 2 usage error · 3 nothing scanned ·
 4 internal error. Details: `docs/cli.md`.
@@ -47,7 +49,7 @@ Exit codes: 0 OK · 1 a finding at or above `--fail-on` · 2 usage error · 3 no
 An [MCP](https://modelcontextprotocol.io) server lets Claude Code, Claude Desktop, Cursor or any
 MCP client run the check itself:
 ```sh
-pipx install 'pqcheckup[mcp] @ git+https://github.com/Kumail786/pqcheckup'   # adds `pqcheckup-mcp`
+pipx install 'pqcheckup[mcp]'   # adds `pqcheckup-mcp`
 ```
 ```json
 { "mcpServers": { "pqcheckup": { "command": "pqcheckup-mcp" } } }
