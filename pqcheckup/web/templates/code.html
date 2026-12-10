@@ -10,11 +10,11 @@
       <div class="hero-copy">
         <p class="eyebrow"><span>Free</span><span>Private result</span><span>Deleted after {{ site.code_retention_hours }} hours</span></p>
         <h1 class="display" id="code-title">Check your code</h1>
-        <p class="lede">Upload a zip of your source code. We list the cryptography that a future quantum computer could break, and what to change.</p>
+        <p class="lede">Upload a zip of your source code. We find the encryption in it that a future quantum computer could break, such as RSA and elliptic-curve keys, and say what to change.</p>
 
         <nav class="mode-tabs" aria-label="What to check">
           <a href="/">{{ ui.icon("globe") }} Website</a>
-          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Connection graph</a>{% endif %}
+          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Third parties</a>{% endif %}
           <a href="/code" aria-current="page">{{ ui.icon("code") }} Code (.zip)</a>
         </nav>
         <form class="upload-form" method="post" action="/code" enctype="multipart/form-data">

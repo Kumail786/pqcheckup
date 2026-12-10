@@ -31,7 +31,7 @@ def test_audit_form_prefilled_from_scan(web: Web) -> None:
     text = web.client.get(f"/audit?scan={scan_id}").text
     assert f'name="scan_id" value="{scan_id}"' in text
     assert 'value="shop.example.org"' in text
-    assert "Our PQ Readiness Grade for shop.example.org is B." in text
+    assert "Our post-quantum readiness grade for shop.example.org is B." in text
 
 
 def test_audit_prefill_ignores_bad_ids(web: Web) -> None:

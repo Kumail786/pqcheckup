@@ -17,9 +17,9 @@
 {% block content %}
 <section class="band page-head" aria-labelledby="about-title">
   <div class="frame">
-    <p class="eyebrow"><span>Documentation</span><span>Rubric v{{ rubric_version }}</span></p>
+    <p class="eyebrow"><span>How it works</span><span>Rubric v{{ rubric_version }}</span></p>
     <h1 class="display" id="about-title">How Post-Quantum Checkup works</h1>
-    <p class="lede">We send your website a short series of standard handshakes, one of them shaped like a modern browser’s, and record which key exchange it agrees to. We never log in, exploit anything or crawl your site.</p>
+    <p class="lede">We connect to your website the way a browser does and see whether it agrees to post-quantum encryption. The short version comes first. Every technical detail follows.</p>
   </div>
 </section>
 
@@ -29,7 +29,9 @@
       <nav class="toc" aria-labelledby="toc-title">
         <span class="label" id="toc-title">On this page</span>
         <ol>
+          <li><a href="#plain">In plain words</a></li>
           <li><a href="#what-we-check">What we send</a></li>
+          <li><a href="#see">What we can and cannot see</a></li>
           <li><a href="#identify">How we identify ourselves</a></li>
           <li><a href="#grading">How we grade</a></li>
           <li><a href="#limits">Limits</a></li>
@@ -37,8 +39,21 @@
         </ol>
       </nav>
       <div class="doc">
+        <section id="plain" aria-labelledby="h-plain">
+          <h2 id="h-plain"><span class="n">01</span>In plain words</h2>
+          <p>When someone visits your website, their browser and your server agree on a secret key that protects the visit. Today that key is usually agreed in a way a large quantum computer could one day break. Someone could record the traffic now and read it later.</p>
+          <p>Post-quantum encryption agrees the key in a new way, designed to resist quantum computers. Chrome, Edge and Firefox already support it. We check whether your server agrees to it, and grade the result:</p>
+          <ul class="mini-scale">
+            {% for g, meaning in grade_scale %}
+            <li><span class="chip-grade is-{{ g|lower }}">{{ g }}</span><span>{{ meaning }}</span></li>
+            {% endfor %}
+          </ul>
+          <p>We never log in, change anything, read your pages or try to break in. The check takes about 30 seconds.</p>
+          <p class="muted">Developers: the <a href="{{ site.repo_url }}/blob/main/docs/technical-overview.md" rel="noopener noreferrer">technical overview</a> covers the same ground with links to the code.</p>
+        </section>
+
         <section id="what-we-check" aria-labelledby="h-send">
-          <h2 id="h-send"><span class="n">01</span>What we send</h2>
+          <h2 id="h-send"><span class="n">02</span>What we send</h2>
           {% if probe_doc %}
           {{ table(probe_doc, "Probes in one scan") }}
           {% else %}
@@ -61,8 +76,39 @@
           </ul>
         </section>
 
+        <section id="see" aria-labelledby="h-see">
+          <h2 id="h-see"><span class="n">03</span>What we can and cannot see</h2>
+          <p>We test the connection your visitors make: to the first server that answers, often a CDN. The link from a CDN to your own server is separate. We cannot see it from outside, so the report names the setting to check.</p>
+          <figure class="path" aria-labelledby="path-caption">
+            <div class="path-node">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 8.2h19M5.2 6.1h.01M7.4 6.1h.01M9.6 6.1h.01"/></svg></span>
+              <b>Browser</b><span>Our check acts like one</span>
+            </div>
+            <div class="hop">
+              <span class="pill">TLS 1.3 handshake</span>
+              <ul class="outcomes">
+                <li class="yes">{{ ui.icon("check") }} X25519MLKEM768: post-quantum</li>
+                <li class="no">{{ ui.icon("cross") }} X25519 only: classical</li>
+              </ul>
+            </div>
+            <div class="path-node">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="5.5" r="2.3"/><circle cx="5.5" cy="17.5" r="2.3"/><circle cx="18.5" cy="17.5" r="2.3"/><path d="M10.9 7.5l-4.3 7.9M13.1 7.5l4.3 7.9M7.8 17.5h8.4"/></svg></span>
+              <b>CDN or edge</b><span>The first server to answer</span>
+            </div>
+            <div class="hop hop-2">
+              <span class="pill">Separate link</span>
+              <p class="hop-note">We cannot see this hop from outside. We name the setting to check.</p>
+            </div>
+            <div class="path-node">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3.5" y="3.5" width="17" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg></span>
+              <b>Origin</b><span>Your own server</span>
+            </div>
+            <figcaption id="path-caption" class="sr-only">Our check connects to the first server that answers, as a browser would, often a CDN. We record whether it agrees to post-quantum key exchange (X25519MLKEM768) or only classical (X25519). The link from a CDN to your own server is separate; we cannot see it, so we name the setting to check.</figcaption>
+          </figure>
+        </section>
+
         <section id="identify" aria-labelledby="h-identify">
-          <h2 id="h-identify"><span class="n">02</span>How we identify ourselves</h2>
+          <h2 id="h-identify"><span class="n">04</span>How we identify ourselves</h2>
           <dl class="facts">
             <dt>HTTP User-Agent</dt><dd><code>{{ user_agent }}</code></dd>
             <dt>SSH identification</dt><dd><code>{{ ssh_ident }}</code></dd>
@@ -73,7 +119,7 @@
         </section>
 
         <section id="grading" aria-labelledby="h-grading">
-          <h2 id="h-grading"><span class="n">03</span>How we grade <span class="tag tag-soft">Rubric v{{ rubric_version }}</span></h2>
+          <h2 id="h-grading"><span class="n">05</span>How we grade <span class="tag tag-soft">Rubric v{{ rubric_version }}</span></h2>
           <p>Step 1: the base grade comes from what a modern browser gets for key exchange.</p>
           {{ table(rubric.base, "Base grade") }}
           <p>Step 2: caps. Each cap that applies limits the grade. The final grade is the worst of the base and all caps.</p>
@@ -86,7 +132,7 @@
         </section>
 
         <section id="limits" aria-labelledby="h-limits">
-          <h2 id="h-limits"><span class="n">04</span>Limits</h2>
+          <h2 id="h-limits"><span class="n">06</span>Limits</h2>
           <ul>
             <li>“Inconclusive” is not “no”. Some firewalls drop unusual handshakes; we say so instead of guessing.</li>
             <li>We test one address. Large sites can run different software behind different addresses.</li>
@@ -96,7 +142,7 @@
         </section>
 
         <section id="data" aria-labelledby="h-data">
-          <h2 id="h-data"><span class="n">05</span>Your data</h2>
+          <h2 id="h-data"><span class="n">07</span>Your data</h2>
           <ul>
             <li>Website results: unlisted links, deleted after {{ site.result_retention_days }} days.</li>
             <li>Code uploads: read in place, never run, deleted when the check ends. Results list file names, line numbers and the rule that matched, never your code, and are deleted after {{ site.code_retention_hours }} hours.</li>

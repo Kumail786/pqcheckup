@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from pqcheckup.code.classify import LANGUAGES
 from pqcheckup.knowledge import Deadline, load_knowledge
-from pqcheckup.report.copy import GRADE_MEANINGS, deadline_when, fmt_date
+from pqcheckup.report.copy import PLAIN_GRADE_MEANINGS, deadline_when, fmt_date
 from pqcheckup.web.views import verification_label
 
 __all__ = [
@@ -28,6 +28,7 @@ __all__ = [
     "deadline_ledger",
     "grade_scale",
     "home_context",
+    "platform_names",
     "proof_numbers",
     "sample_fix",
 ]
@@ -159,8 +160,39 @@ def code_languages() -> tuple[str, ...]:
 
 @cache
 def grade_scale() -> tuple[tuple[str, str], ...]:
-    """``(grade, meaning)`` for A to F, worded as in the report."""
-    return tuple((g, GRADE_MEANINGS[g]) for g in ("A", "B", "C", "D", "F"))
+    """``(grade, meaning)`` for A to F in plain words, as on the result page."""
+    return tuple((g, PLAIN_GRADE_MEANINGS[g]) for g in ("A", "B", "C", "D", "F"))
+
+
+# Display names for the platforms that have their own fix, best known first. A platform missing
+# here is still counted in the proof numbers; it is just not named on the landing page.
+_PLATFORM_NAMES = {
+    "cloudflare": "Cloudflare",
+    "cloudfront": "Amazon CloudFront",
+    "aws_elb": "AWS load balancers",
+    "azure_front_door": "Azure Front Door",
+    "gcp_lb": "Google Cloud load balancing",
+    "vercel": "Vercel",
+    "akamai": "Akamai",
+    "fastly": "Fastly",
+    "nginx": "nginx",
+    "apache": "Apache",
+    "iis": "Microsoft IIS",
+    "caddy": "Caddy",
+    "haproxy": "HAProxy",
+    "traefik": "Traefik",
+    "envoy": "Envoy",
+    "openssh": "OpenSSH",
+}
+
+
+@cache
+def platform_names(limit: int = 12) -> tuple[tuple[str, ...], int]:
+    """Up to ``limit`` well-known platforms with their own fix, and how many more there are."""
+    kb = load_knowledge()
+    platforms = {p for r in kb.remediations.values() for p in r.platforms if p != "*"}
+    named = [name for key, name in _PLATFORM_NAMES.items() if key in platforms][:limit]
+    return tuple(named), len(platforms) - len(named)
 
 
 @cache
@@ -208,6 +240,7 @@ def home_context(today: date) -> dict[str, Any]:
         "ledger_more": upcoming[HOME_UPCOMING:],
         "ledger_reviewed": fmt_date(load_knowledge().reviewed),
         "next_deadlines": upcoming[:3],
+        "platforms": platform_names(),
         "proof": proof_numbers(),
         "grade_scale": grade_scale(),
         "sample_fix": sample_fix(),

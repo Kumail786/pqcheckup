@@ -11,9 +11,14 @@ from markupsafe import Markup
 from starlette.responses import Response
 
 from pqcheckup.constants import OUTPUT_FILENAMES
-from pqcheckup.models import Report
+from pqcheckup.models import KexStatus, Report
 from pqcheckup.report import scanned_at
-from pqcheckup.report.copy import GRADE_MEANINGS, deadline_when
+from pqcheckup.report.copy import (
+    GRADE_MEANINGS,
+    PLAIN_GRADE_MEANINGS,
+    TCP_NOT_PQ,
+    deadline_when,
+)
 from pqcheckup.web.content import situation_labels
 from pqcheckup.web.security import DOWNLOAD_HTML_CSP, ROBOTS_NOINDEX, log_ref
 
@@ -21,6 +26,7 @@ __all__ = [
     "download_response",
     "format_date",
     "format_ts",
+    "plain_verdict",
     "reason_check",
     "report_fragment",
     "result_view",
@@ -124,6 +130,52 @@ def _top_severity(report: Report, remediation_id: str) -> str:
     return next((s for s in _SEVERITY_ORDER if s in found), "medium")
 
 
+_PLAIN_TITLES = {
+    "A": "{host} is ready for quantum computers.",
+    "B": "{host} is almost ready for quantum computers.",
+    "C": "{host} is partly ready for quantum computers.",
+    "D": "{host} is not ready for quantum computers yet.",
+    "F": "{host} is not ready: its security settings are outdated or broken.",
+    "?": "We could not get a clear answer from {host}.",
+}
+
+
+def plain_verdict(report: Report) -> dict[str, str]:
+    """The result header for readers who are not engineers: one title and what it means."""
+    grade = report.summary.overall_grade.value
+    host = report.endpoints[0].host if report.endpoints else "This site"
+    statuses = [ep.tls.kex_status for ep in report.endpoints if ep.tls]
+    at_risk = any(s in TCP_NOT_PQ for s in statuses)
+    if grade == "?":
+        means = (
+            "That does not mean it is not ready. Some networks block unusual test connections. "
+            "Please try again later."
+        )
+    elif at_risk:
+        means = (
+            f"Someone who records traffic to {host} today could decrypt it once a large quantum "
+            "computer exists. The fix is usually a settings change or a software update. "
+            "Send the steps below to your developer or hosting provider."
+        )
+    elif grade == "A":
+        means = (
+            "Modern browsers already get post-quantum encryption here, so traffic recorded today "
+            "stays protected. Nothing to do right now."
+        )
+    elif KexStatus.PQ_DEFAULT in statuses:
+        means = (
+            "Modern browsers already get post-quantum encryption here. Something else lowers the "
+            "grade; the reasons are below."
+        )
+    else:
+        means = "The reasons for this grade are below, with what to change."
+    return {
+        "title": _PLAIN_TITLES.get(grade, _PLAIN_TITLES["?"]).format(host=host),
+        "means": means,
+        "meaning": PLAIN_GRADE_MEANINGS.get(grade, ""),
+    }
+
+
 def result_view(report: Report) -> dict[str, Any]:
     """Everything the result templates show above the full report fragment."""
     summary = report.summary
@@ -175,6 +227,7 @@ def result_view(report: Report) -> dict[str, Any]:
         "grade": summary.overall_grade.value,
         "headline": summary.headline,
         "meaning": GRADE_MEANINGS.get(summary.overall_grade.value, ""),
+        "plain": plain_verdict(report),
         "reasons": reasons[:4],
         "checks": [reason_check(r) for r in reasons[:4]],
         "top_fix": top_fix,

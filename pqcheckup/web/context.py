@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +30,7 @@ from pqcheckup.web.security import (
 __all__ = ["AppContext", "build_env", "get_ctx"]
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 SCAN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
 
 GRADE_CLASSES = {"A": "a", "B": "b", "C": "c", "D": "d", "F": "f", "?": "unknown"}
@@ -44,6 +46,15 @@ def _ticks(text: object) -> Markup:
     """Escape ``text``, then show `backticked` parts as ``<code>`` (as the report does)."""
     escaped = str(escape("" if text is None else str(text)))
     return Markup(_TICKS.sub(r"<code>\1</code>", escaped))  # noqa: S704 - escaped above
+
+
+def asset_version() -> str:
+    """A short hash of the stylesheet and script, added to their URLs so a deploy that changes
+    them is never shown with a copy a browser kept from before (the files carry no max-age)."""
+    digest = hashlib.sha256()
+    for name in ("app.css", "app.js"):
+        digest.update((STATIC_DIR / name).read_bytes())
+    return digest.hexdigest()[:10]
 
 
 def build_env(settings: Settings) -> jinja2.Environment:
@@ -68,6 +79,7 @@ def build_env(settings: Settings) -> jinja2.Environment:
         "code_languages": code_languages(),
         "graph_enabled": settings.graph_enabled,
         "max_graph_origins": settings.max_graph_origins,
+        "asset_v": asset_version(),
     }
     env.filters["grade_class"] = _grade_class
     env.filters["ticks"] = _ticks

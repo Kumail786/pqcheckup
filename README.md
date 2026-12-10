@@ -28,7 +28,8 @@ exactly what to change:
   SARIF 2.1.0 and Markdown.
 
 The engine is open source (Apache-2.0). It runs locally as a CLI and GitHub Action (`docs/github-action.md`),
-and powers the hosted web app.
+and powers the hosted web app. For how it tests and grades, start with the
+[technical overview](docs/technical-overview.md).
 
 ## Quickstart (CLI)
 Needs Python 3.11 or newer. [pipx](https://pipx.pypa.io/) keeps the tool in its own environment:

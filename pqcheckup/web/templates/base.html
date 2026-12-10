@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Post-quantum website checker: test TLS for ML-KEM · Post-Quantum Checkup{% endblock %}</title>
-<meta name="description" content="{% block description %}Free check: does your website already use post-quantum key exchange (X25519MLKEM768)? Get an A–F grade, the exact fix for your platform and the deadlines that apply to you.{% endblock %}">
+<meta name="description" content="{% block description %}Free check: is your website ready for quantum computers? See if visitors get post-quantum encryption (X25519MLKEM768), with an A–F grade, the fix for your platform and your deadlines.{% endblock %}">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f4ee">
 {% block robots %}{% endblock %}
@@ -26,7 +26,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v={{ site.asset_v }}">
 {% block head %}{% endblock %}
 </head>
 <body>
@@ -41,6 +41,7 @@
     <nav class="site-nav" aria-label="Main">
       <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Check a website</a>
       <a href="/code"{% if path == "/code" %} aria-current="page"{% endif %}>Check code</a>
+      <a href="/deadlines"{% if path == "/deadlines" %} aria-current="page"{% endif %}>Deadlines</a>
       <a href="/about"{% if path == "/about" %} aria-current="page"{% endif %}>How it works</a>
       <a class="btn btn-small nav-cta" href="/audit"{% if path == "/audit" %} aria-current="page"{% endif %}>Full audit</a>
     </nav>
@@ -57,7 +58,7 @@
           {{ ui.brand_mark() }}
           <span class="brand-name"><b>Post-Quantum</b> <span>Checkup</span></span>
         </a>
-        <p>A readiness check for post-quantum key exchange. It is not a certification.</p>
+        <p>A free check of how ready your website is for quantum computers. It is not a certification.</p>
       </div>
       <nav aria-labelledby="footer-product">
         <h2 id="footer-product">Product</h2>
@@ -65,6 +66,7 @@
           <li><a href="/">Check a website</a></li>
           <li><a href="/code">Check code</a></li>
           <li><a href="/audit">Full audit</a></li>
+          <li><a href="/deadlines">Deadlines</a></li>
           <li><a href="/about#grading">How we grade</a></li>
           <li><a href="/research/post-quantum-top-1000">Top 1,000 websites study</a></li>
           <li><a href="/guides">Guides</a></li>
@@ -85,6 +87,7 @@
         <ul>
           <li><a href="{{ site.repo_url }}" rel="noopener noreferrer">Source on GitHub</a></li>
           <li><a href="{{ site.repo_url }}/blob/main/LICENSE" rel="noopener noreferrer">Apache-2.0 licence</a></li>
+          <li><a href="{{ site.repo_url }}/blob/main/docs/technical-overview.md" rel="noopener noreferrer">Technical overview</a></li>
           <li><a href="{{ site.repo_url }}/blob/main/docs/scanning.md" rel="noopener noreferrer">Scanning notes</a></li>
         </ul>
       </nav>
@@ -95,6 +98,6 @@
     </p>
   </div>
 </footer>
-<script src="/static/app.js" defer></script>
+<script src="/static/app.js?v={{ site.asset_v }}" defer></script>
 </body>
 </html>

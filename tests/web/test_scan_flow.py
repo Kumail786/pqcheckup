@@ -25,7 +25,9 @@ def test_valid_scan_redirects_to_done_page_with_grade(web: Web) -> None:
     assert page.status_code == 200
     text = page.text
     assert 'class="grade-badge grade-b"' in text
-    assert 'aria-label="PQ Readiness Grade B"' in text
+    assert 'aria-label="Post-quantum readiness grade B"' in text
+    # A plain verdict leads; the report's technical headline stays as a summary line.
+    assert "example.org is almost ready for quantum computers." in text
     assert "Fake headline for example.org." in text
     assert "Fake reason for example.org." in text
     # Top fix, deadlines with context, share box, audit CTA, downloads, report fragment.

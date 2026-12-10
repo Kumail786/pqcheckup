@@ -16,12 +16,12 @@
     <div class="hero-grid">
       <div class="hero-copy">
         <p class="eyebrow"><span>Free</span><span>No sign-up</span><span>The whole page, not just the front door</span></p>
-        <h1 class="display" id="graph-title">Check your connection graph</h1>
-        <p class="lede">Your site can use post-quantum key exchange on its own domain and still load scripts, fonts, frames and APIs from other origins that do not. We grade the site <em>and</em> every origin its home page loads, then show you the weakest link.</p>
+        <h1 class="display" id="graph-title">Check every server your page uses</h1>
+        <p class="lede">Your website may use post-quantum encryption and still load scripts, fonts and other content from companies that do not. We grade your site <em>and</em> each of those servers, then show you the weakest link.</p>
 
         <nav class="mode-tabs" aria-label="What to check">
           <a href="/">{{ ui.icon("globe") }} Website</a>
-          <a href="/graph" aria-current="page">{{ ui.icon("globe") }} Connection graph</a>
+          <a href="/graph" aria-current="page">{{ ui.icon("globe") }} Third parties</a>
           <a href="/code">{{ ui.icon("code") }} Code (.zip)</a>
         </nav>
         <form class="scan-form" method="post" action="/graph">
@@ -33,8 +33,8 @@
                    spellcheck="false" placeholder="example.com" value="{{ domain }}" required
                    aria-describedby="graph-hint">
           </label>
-          <p class="hint" id="graph-hint">We read the origins the page declares and check up to {{ site.max_graph_origins }} of them. Only check sites you own or are authorized to test.</p>
-          <button class="btn btn-primary btn-block btn-tall" type="submit">Map the connections {{ ui.icon("arrow") }}</button>
+          <p class="hint" id="graph-hint">We read your home page, find the other servers it loads and check up to {{ site.max_graph_origins }} of them. Only check sites you own or are authorized to test.</p>
+          <button class="btn btn-primary btn-block btn-tall" type="submit">Check every server {{ ui.icon("arrow") }}</button>
         </form>
       </div>
 
@@ -42,9 +42,9 @@
         <section aria-labelledby="graph-why">
           <span class="label" id="graph-why">Why this matters</span>
           <ul class="ruled">
-            <li>{{ ui.icon("check") }}<span>A browser loading your page connects to every origin it references, not just your domain.</span></li>
-            <li>{{ ui.icon("check") }}<span>If any of those still use classical key exchange, traffic to them can be harvested today and decrypted once a quantum computer exists.</span></li>
-            <li>{{ ui.icon("check") }}<span>We grade each one and flag the weakest link, so you know where to look first.</span></li>
+            <li>{{ ui.icon("check") }}<span>A visitor’s browser connects to every server your page loads: analytics, fonts, chat widgets, payment forms.</span></li>
+            <li>{{ ui.icon("check") }}<span>Traffic to a server without post-quantum encryption can be recorded today and decrypted once a large quantum computer exists.</span></li>
+            <li>{{ ui.icon("check") }}<span>We grade each one and flag the weakest link, so you know which supplier to ask first.</span></li>
           </ul>
         </section>
       </div>
@@ -63,7 +63,7 @@
       </div>
       <p id="progress-text" class="progress-line" aria-live="polite">{{ row.progress or ("Waiting for a free scanner…" if state == "queued" else "Starting…") }}</p>
       <div class="pending-foot">
-        <p>We read the page, then check it and the origins it loads. This can take up to a minute. The page updates by itself. <a href="/g/{{ row.id }}">Refresh</a></p>
+        <p>We read the page, then check it and the other servers it loads. This can take up to a minute. The page updates by itself. <a href="/g/{{ row.id }}">Refresh</a></p>
       </div>
     </div>
   </div>
@@ -102,7 +102,7 @@
       <div class="result-headline">
         <p class="host"><span class="label">Site</span><span>{{ primary.host }}{% if primary.port != 443 %}:{{ primary.port }}{% endif %}</span></p>
         <h1 class="verdict" id="graph-verdict">
-          {% if not_pq and primary_weak %}{{ primary.host }} and {{ not_pq|length }} of the {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads still use classical key exchange.{% elif not_pq %}{{ primary.host }} grades {{ primary.grade }}, but {{ not_pq|length }} of {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads {{ "are" if not_pq|length != 1 else "is" }} not post-quantum.{% elif primary_weak and origins %}The {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} {{ primary.host }} loads {{ "are" if origins|length != 1 else "is" }} post-quantum, but the site's own connection still uses classical key exchange.{% elif origins %}{{ primary.host }} and all {{ origins|length }} external origin{{ "s" if origins|length != 1 else "" }} it loads negotiate post-quantum key exchange.{% else %}{{ primary.host }} grades {{ primary.grade }}; its home page references no external origins we could read.{% endif %}
+          {% if not_pq and primary_weak %}{{ primary.host }} and {{ not_pq|length }} of the {{ origins|length }} other server{{ "s" if origins|length != 1 else "" }} it loads do not use post-quantum encryption yet.{% elif not_pq %}{{ primary.host }} grades {{ primary.grade }}, but {{ not_pq|length }} of the {{ origins|length }} other server{{ "s" if origins|length != 1 else "" }} it loads {{ "do" if not_pq|length != 1 else "does" }} not use post-quantum encryption yet.{% elif primary_weak and origins %}The {{ origins|length }} other server{{ "s" if origins|length != 1 else "" }} {{ primary.host }} loads {{ "use" if origins|length != 1 else "uses" }} post-quantum encryption, but the site itself does not yet.{% elif origins %}{{ primary.host }} and all {{ origins|length }} other server{{ "s" if origins|length != 1 else "" }} it loads use post-quantum encryption.{% else %}{{ primary.host }} grades {{ primary.grade }}. Its home page loads nothing from other servers that we could read.{% endif %}
         </h1>
       </div>
     </div>
@@ -112,7 +112,7 @@
 <section class="band">
   <div class="frame">
     <table class="graph-table">
-      <thead><tr><th scope="col">Grade</th><th scope="col">Origin</th><th scope="col">Loaded as</th><th scope="col">Post-quantum</th></tr></thead>
+      <thead><tr><th scope="col">Grade</th><th scope="col">Server</th><th scope="col">Used for</th><th scope="col">Post-quantum encryption</th></tr></thead>
       <tbody>
         {% for node in [primary] + origins %}
         <tr{% if node.reachable and node.post_quantum == false and node.third_party %} class="is-weak"{% endif %}>
@@ -125,13 +125,13 @@
           <td>
             {% if not node.reachable %}<span class="pq pq-unknown">unreachable</span>
             {% elif node.post_quantum %}<span class="pq pq-yes">{{ ui.icon("check") }} post-quantum</span>
-            {% else %}<span class="pq pq-no">classical only</span>{% endif %}
+            {% else %}<span class="pq pq-no">not yet</span>{% endif %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    <p class="fine-print">We read the origins the page declares (scripts, styles, fonts, images, frames, media, preconnect and preload hints, form targets) and follow up to two same-site redirects. DNS-prefetch hints are left out: they open no connection, so there is nothing to grade. We do not run JavaScript, so origins loaded only by dynamic code are not shown.</p>
+    <p class="fine-print">We read the servers the page names in its HTML (scripts, styles, fonts, images, frames, media, preconnect and preload hints, form targets) and follow up to two same-site redirects. DNS-prefetch hints are left out: they open no connection, so there is nothing to grade. We do not run JavaScript, so servers loaded only by scripts are not shown. Developers: the <a href="{{ site.repo_url }}/blob/main/docs/technical-overview.md#third-party-servers" rel="noopener noreferrer">technical overview</a> explains how.</p>
 
     <div class="share-box">
       <span class="label">Share this result</span>

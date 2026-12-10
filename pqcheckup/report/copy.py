@@ -158,6 +158,17 @@ GRADE_MEANINGS: Mapping[str, str] = {
     "?": "Not graded.",
 }
 
+# The same grades for readers who are not engineers: the web pages lead with these, the report
+# keeps the technical meanings above.
+PLAIN_GRADE_MEANINGS: Mapping[str, str] = {
+    "A": "Ready: visitors already get post-quantum encryption.",
+    "B": "Almost ready: it works, with a gap to close.",
+    "C": "Partly ready: something important blocks it.",
+    "D": "Not ready: no post-quantum encryption yet, or weak SSH.",
+    "F": "Problem today: security settings are outdated or broken.",
+    "?": "Not graded: we could not get a clear answer.",
+}
+
 BASE_REASONS: Mapping[str, str] = {
     KexStatus.PQ_DEFAULT: "Base grade A: modern browsers get post-quantum key exchange by default.",
     KexStatus.PQ_SUPPORTED_NOT_PREFERRED: (

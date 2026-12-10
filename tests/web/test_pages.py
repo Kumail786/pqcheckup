@@ -13,6 +13,7 @@ import pytest
 from pqcheckup.constants import VERSION
 from pqcheckup.risk import grading
 from pqcheckup.web import content
+from pqcheckup.web.context import asset_version
 from pqcheckup.web.guides import GUIDES
 from tests.web.conftest import Web
 
@@ -20,7 +21,8 @@ TEMPLATES = Path(__file__).resolve().parents[2] / "pqcheckup" / "web" / "templat
 STATIC = Path(__file__).resolve().parents[2] / "pqcheckup" / "web" / "static"
 
 PAGES = {
-    "/": "Is your website ready for post-quantum encryption?",
+    "/": "Is your website ready for quantum computers?",
+    "/deadlines": "Post-quantum deadlines",
     "/code": "Check your code",
     "/audit": "Get a full audit",
     "/audit/thanks": "Thank you",
@@ -41,8 +43,10 @@ def test_pages_render(web: Web, path: str, heading: str) -> None:
     assert response.headers["content-type"].startswith("text/html")
     # Headings may wrap one phrase in <em> for the display face; compare the text only.
     assert heading in re.sub(r"</?em>", "", response.text)
-    assert '<link rel="stylesheet" href="/static/app.css">' in response.text
-    assert '<script src="/static/app.js" defer></script>' in response.text
+    # Versioned by content hash, so a deploy is never shown with a stale cached copy.
+    v = asset_version()
+    assert f'<link rel="stylesheet" href="/static/app.css?v={v}">' in response.text
+    assert f'<script src="/static/app.js?v={v}" defer></script>' in response.text
 
 
 @pytest.mark.parametrize(
@@ -72,7 +76,7 @@ def test_landing_explains_in_three_lines(web: Web) -> None:
         r"<span>About 30 seconds</span></p>",
         hero,
     )
-    assert "Is your website ready for <em>post-quantum</em> encryption?" in hero
+    assert "Is your website ready for <em>quantum computers</em>?" in hero
     ledes = re.findall(r'<p class="lede">([^<]+)</p>', hero)
     assert len(ledes) == 1 and ledes[0].count(".") <= 2
     assert "Free, no sign-up" in text  # repeated under the closing form
@@ -135,7 +139,9 @@ def test_sitemap_skips_graph_when_disabled(make_web) -> None:  # type: ignore[no
     assert "/graph<" not in web.client.get("/sitemap.xml").text
 
 
-@pytest.mark.parametrize("path", ["/", "/graph", "/code", "/about", "/audit", "/guides"])
+@pytest.mark.parametrize(
+    "path", ["/", "/graph", "/code", "/deadlines", "/about", "/audit", "/guides"]
+)
 def test_indexable_pages_have_canonical_and_share_card(web: Web, path: str) -> None:
     text = web.client.get(path + "?utm_source=x").text
     base = web.ctx.settings.public_url
@@ -150,7 +156,7 @@ def test_indexable_pages_have_canonical_and_share_card(web: Web, path: str) -> N
 
 def test_page_descriptions_are_unique(web: Web) -> None:
     seen: dict[str, str] = {}
-    paths = ("/", "/graph", "/code", "/about", "/audit", "/guides")
+    paths = ("/", "/graph", "/code", "/deadlines", "/about", "/audit", "/guides")
     paths += ("/research/post-quantum-top-1000",)
     for path in (*paths, *(g.path for g in GUIDES)):
         text = web.client.get(path).text
@@ -360,3 +366,9 @@ def test_static_assets_are_self_contained() -> None:
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "http://" not in js and "https://" not in js
     assert "eval(" not in js and "innerHTML" not in js
+
+
+def test_versioned_asset_urls_are_served(web: Web) -> None:
+    v = asset_version()
+    for path in (f"/static/app.css?v={v}", f"/static/app.js?v={v}"):
+        assert web.client.get(path).status_code == 200, path

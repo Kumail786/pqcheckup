@@ -13,7 +13,7 @@ def test_graph_form_renders(web: Web) -> None:
     page = web.client.get("/graph")
     assert page.status_code == 200
     assert 'action="/graph"' in page.text
-    assert "connection graph" in page.text.lower()
+    assert "check every server your page uses" in page.text.lower()
 
 
 def test_graph_form_is_indexable(web: Web) -> None:
@@ -40,8 +40,10 @@ def test_submit_runs_graph_and_shows_result(web: Web) -> None:
     # Result shows the weakest link, the third parties, and the not-post-quantum callout.
     assert "Weakest link" in text
     assert "ads.tracker.net" in text and "fonts.googleapis.com" in text
-    assert "classical only" in text
-    assert "not post-quantum" in text
+    assert '<span class="pq pq-no">not yet</span>' in text
+    assert "do not use post-quantum encryption yet" in text or (
+        "does not use post-quantum encryption yet" in text
+    )
     assert "third party" in text
 
 

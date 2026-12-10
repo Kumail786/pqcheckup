@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Post-quantum deadlines by country and regulator · Post-Quantum Checkup{% endblock %}
+{% block description %}Every post-quantum migration deadline we track, from the EU, US, UK, Saudi Arabia (SAMA), Canada, Australia and PCI DSS, with days left from today and a source for each date.{% endblock %}
+{% block content %}
+{% macro ledger_row(r) -%}
+<li class="ledger-row{% if r.soon %} soon{% endif %}{% if not r.upcoming %} past{% endif %}">
+  <span class="date"><time datetime="{{ r.iso }}">{{ r.date }}</time>{% if r.date_text %}<small>{{ r.date_text }}</small>{% endif %}</span>
+  <span class="jur" title="{{ r.jurisdiction }}">{{ r.tag }}</span>
+  <span class="rule">{{ r.rule }}{% if r.reported %} <span class="tag">Reported</span>{% endif %}<span class="what">{{ r.what }}</span></span>
+  <span class="days">{{ ui.days_cell(r.days, r.issued) }}</span>
+</li>
+{%- endmacro %}
+<section class="band page-head" aria-labelledby="deadlines-page-title">
+  <div class="frame">
+    <p class="eyebrow"><span>Deadlines</span><span>{{ ledger|length }} dates</span><span>Reviewed {{ ledger_reviewed }}</span></p>
+    <h1 class="display" id="deadlines-page-title">Post-quantum deadlines</h1>
+    <p class="lede">Regulators and security agencies have set dates for moving to post-quantum encryption. Here is every date we track, with the days left. Your result shows only the rules you pick.</p>
+  </div>
+</section>
+
+<section class="band band-dark" aria-labelledby="deadlines-title">
+  <div class="frame">
+    <div class="section-head">
+      <div>
+        <span class="section-label">Ledger</span>
+        <h2 id="deadlines-title">The dates that matter now.</h2>
+      </div>
+      <p class="lede">Rules already in force, then every upcoming date. Days are counted from today, {{ today }} (UTC).</p>
+    </div>
+    <div class="ledger-headrow" aria-hidden="true"><span>Date</span><span>Where</span><span>Rule</span><span>Days left</span></div>
+    <ol class="ledger">
+      {% set ns = namespace(today_shown=false) %}
+      {% for r in ledger %}
+      {% if r.upcoming and not ns.today_shown %}
+      {% set ns.today_shown = true %}
+      <li class="ledger-today" aria-label="Today, {{ today }}"><b>Today</b> <time datetime="{{ today_iso }}">{{ today }}</time></li>
+      {% endif %}
+      {{ ledger_row(r) }}
+      {% endfor %}
+    </ol>
+    <div class="ledger-foot">
+      <p><span class="tag">Reported</span> means the date comes from a secondary source. Check the official text before relying on it. Every report lists the sources for its dates.</p>
+      <p>Knowledge base reviewed {{ ledger_reviewed }}.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band cta-band" aria-labelledby="cta-title">
+  <div class="frame">
+    <div>
+      <span class="section-label">Which apply to you?</span>
+      <h2 id="cta-title">Check your website against <em>your</em> rules.</h2>
+    </div>
+    <form class="scan-form" method="post" action="/scan" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ ui.cmdbar({"port": "443"}, allow_private) }}
+      <p class="fine-links">Free, no sign-up. Pick your rules under “More options” on the <a href="/">home page</a>.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}

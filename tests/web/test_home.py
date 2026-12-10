@@ -57,29 +57,40 @@ def test_sample_fix_comes_from_the_knowledge_base() -> None:
     assert fix["verify"].startswith("openssl ") and "example.com" in fix["verify"]
 
 
-def test_home_page_ledger_shows_next_dates_and_the_rest_behind_show_all(web: Web) -> None:
-    text = web.client.get("/").text
+def test_deadlines_page_lists_every_real_deadline(web: Web) -> None:
+    text = web.client.get("/deadlines").text
     today = datetime.now(UTC).date()
     dated = [
         d
         for d in load_knowledge().deadlines
         if not d.date_text.lower().startswith("issued") or d.date >= today
     ]
-    # Every real deadline is on the page (advisories with no deadline are left out) ...
+    # Every real deadline is on the page (advisories with no deadline are left out), with a
+    # "Today" marker and no third-party source links in the ledger.
     assert len(re.findall(r'<li class="ledger-row', text)) == len(dated)
-    # ... the later ones behind a "Show all" toggle, and no third-party source links in the ledger.
-    main, _, more = text.partition('<details class="ledger-more">')
-    upcoming = [d for d in dated if d.date >= today]
-    assert len(re.findall(r'<li class="ledger-row', more.split("</details>")[0])) == max(
-        0, len(upcoming) - 5
-    )
-    ledger_html = main[main.index('<ol class="ledger">') :]
+    ledger_html = text[text.index('<ol class="ledger">') :]
     assert 'class="src"><a' not in ledger_html
     assert "Counted from" not in text and ".toml" not in text
-    today = datetime.now(UTC).date()
     assert f'<time datetime="{today.isoformat()}">' in text
+    assert 'action="/scan"' in text  # check your own site from the same page
+
+
+def test_home_page_stays_short_and_links_the_details(web: Web) -> None:
+    text = web.client.get("/").text
+    # The full ledger lives on /deadlines; the home page shows the next three and links there.
+    assert '<ol class="ledger">' not in text
+    assert len(re.findall(r'<span class="d"><time', text)) == 3
+    assert 'href="/deadlines"' in text and 'href="/about"' in text
+    assert "/blob/main/docs/technical-overview.md" in text
+    # The sample fix is still there for developers, folded away.
+    assert '<details class="dev-peek">' in text and "nginx.conf" in text
     for proof in proof_numbers():
         assert f'<span class="num">{proof.value}</span>' in text
+    # Plain words first: no protocol names in the hero apart from the one developer line.
+    hero = text.split('<section class="band hero"', 1)[1].split("</section>", 1)[0]
+    plain = re.sub(r'<p class="sample-dev">.*?</p>', "", hero, flags=re.S)
+    for jargon in ("ClientHello", "ServerHello", "0x11EC", "X25519MLKEM768", "HEAD request"):
+        assert jargon not in plain, jargon
 
 
 def test_fonts_are_self_hosted_with_licences(web: Web) -> None:

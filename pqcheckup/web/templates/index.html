@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block og_title %}Is your website ready for post-quantum encryption?{% endblock %}
+{% block og_title %}Is your website ready for quantum computers?{% endblock %}
 {% block head %}
 <script type="application/ld+json">
 {{ {
@@ -21,15 +21,6 @@
 </script>
 {% endblock %}
 {% block content %}
-{% macro ledger_row(r) -%}
-<li class="ledger-row{% if r.soon %} soon{% endif %}{% if not r.upcoming %} past{% endif %}">
-  <span class="date"><time datetime="{{ r.iso }}">{{ r.date }}</time>{% if r.date_text %}<small>{{ r.date_text }}</small>{% endif %}</span>
-  <span class="jur" title="{{ r.jurisdiction }}">{{ r.tag }}</span>
-  <span class="rule">{{ r.rule }}{% if r.reported %} <span class="tag">Reported</span>{% endif %}<span class="what">{{ r.what }}</span></span>
-  <span class="days">{{ ui.days_cell(r.days, r.issued) }}</span>
-</li>
-{%- endmacro %}
-
 {# ------------------------------------------------------------------ hero #}
 <section class="band hero" aria-labelledby="hero-title">
   <div class="hero-dots" aria-hidden="true"></div>
@@ -54,12 +45,12 @@
     <div class="hero-grid">
       <div class="hero-copy">
         <p class="eyebrow"><span>Free</span><span>No sign-up</span><span>About 30 seconds</span></p>
-        <h1 class="display" id="hero-title">Is your website ready for <em>post-quantum</em> encryption?</h1>
-        <p class="lede">See if visitors already get post-quantum key exchange. You get a grade, the exact fix and your deadlines.</p>
+        <h1 class="display" id="hero-title">Is your website ready for <em>quantum computers</em>?</h1>
+        <p class="lede">Encrypted traffic recorded today could be decrypted by a future quantum computer. See if your site already uses post-quantum encryption, and get a grade, the fix and your deadlines.</p>
 
         <nav class="mode-tabs" aria-label="What to check">
           <a href="/" aria-current="page">{{ ui.icon("globe") }} Website</a>
-          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Connection graph</a>{% endif %}
+          {% if site.graph_enabled %}<a href="/graph">{{ ui.icon("globe") }} Third parties</a>{% endif %}
           <a href="/code">{{ ui.icon("code") }} Code (.zip)</a>
         </nav>
         <form class="scan-form" method="post" action="/scan" novalidate>
@@ -69,46 +60,45 @@
           {% endif %}
           {{ ui.cmdbar(form, allow_private) }}
           <details class="options"{% if form.ssh or form.situations or form.shelf_life %} open{% endif %}>
-            <summary>Options <span class="muted">SSH, your rules, data shelf life</span></summary>
+            <summary>More options <span class="muted">Your industry rules, SSH, how long data stays secret</span></summary>
             <div class="options-body">
+              {{ ui.situation_fields(situations, form.situations, shelf_life, form.shelf_life) }}
               <fieldset class="ssh-group">
-                <legend>SSH server <span class="muted">(optional)</span></legend>
+                <legend>SSH server <span class="muted">(optional, for technical teams)</span></legend>
                 <label class="check"><input type="checkbox" name="ssh" value="on"{% if form.ssh %} checked{% endif %}> <span>Also check the SSH server on port 22</span></label>
                 <label class="check ssh-auth"><input type="checkbox" name="ssh_authorized" value="on"> <span>I own this host or am authorized to test it</span></label>
-                <p class="hint">We only read the SSH version line and the key-exchange list. We never log in.</p>
+                <p class="hint">We only read its version and the encryption methods it offers. We never log in.</p>
               </fieldset>
-              {{ ui.situation_fields(situations, form.situations, shelf_life, form.shelf_life) }}
             </div>
           </details>
         </form>
         <ul class="trust-row">
           <li>{{ ui.icon("check") }} No sign-up</li>
-          <li>{{ ui.icon("check") }} No third-party scripts</li>
+          <li>{{ ui.icon("check") }} Nothing on your site changes</li>
           <li>{{ ui.icon("check") }} Open source</li>
         </ul>
-        <p class="fine-links">We send standard handshakes and one HEAD request. Nothing on your server changes. <a href="/about">What we check</a> · <a href="/terms">Terms</a></p>
+        <p class="fine-links">We connect the way a browser does. We never log in or read your pages. <a href="/about">How it works</a> · <a href="/terms">Terms</a></p>
       </div>
 
       <figure class="fig">
-        <figcaption class="fig-caption"><span class="label">Fig. 1 — Sample result</span><span class="label">Illustration</span></figcaption>
+        <figcaption class="fig-caption"><span class="label">Sample result</span><span class="label">Illustration</span></figcaption>
         <div class="sample">
-          <div class="trace" role="img" aria-label="Illustration of a check of example.com: the browser offers X25519MLKEM768 and X25519, the server picks X25519MLKEM768, HTTP/3 also gets post-quantum key exchange, and the certificate is ECDSA P-256, which needs no change today. Result: grade A.">
-            <div class="trace-head" aria-hidden="true"><b>example.com:443</b><span>Handshake trace</span></div>
-            <ol aria-hidden="true">
-              <li><span class="dir">→</span><span class="step">ClientHello</span><span class="val">offers X25519MLKEM768, X25519</span><span class="st"></span></li>
-              <li><span class="dir">←</span><span class="step">ServerHello</span><span class="val">X25519MLKEM768 (0x11EC)</span><span class="st st-pq">PQ-HYBRID</span></li>
-              <li><span class="dir">↔</span><span class="step">HTTP/3</span><span class="val">X25519MLKEM768 over QUIC</span><span class="st st-pq">PQ</span></li>
-              <li><span class="dir">·</span><span class="step">Certificate</span><span class="val">ECDSA P-256<small>No post-quantum certificate is browser-trusted yet. Nothing to change today.</small></span><span class="st st-classic">CLASSICAL</span></li>
-              <li class="done"><span class="dir">=</span><span class="step">Grade</span><span class="val">A · key exchange is post-quantum<span class="cursor"></span></span><span class="st st-pq">PASS</span></li>
-            </ol>
-          </div>
-          <div class="sample-grade" aria-hidden="true">
-            <div class="seal-tile grade-a">A</div>
+          <div class="sample-grade">
+            <div class="seal-tile grade-a" aria-hidden="true">A</div>
             <div>
-              <p><span class="label">PQ Readiness Grade</span><br>Post-quantum key exchange by default.</p>
+              <p><span class="label">example.com</span><br><b>Ready:</b> visitors already get post-quantum encryption.</p>
               {{ ui.scale("A") }}
             </div>
           </div>
+          <ul class="sample-rows">
+            <li class="ok">{{ ui.icon("check") }}<span class="k">Post-quantum encryption</span><span class="v">On for modern browsers</span></li>
+            <li class="ok">{{ ui.icon("check") }}<span class="k">Outdated TLS 1.0 and 1.1</span><span class="v">Switched off</span></li>
+            <li class="info">{{ ui.icon("info") }}<span class="k">Certificate</span><span class="v">Nothing to change today</span></li>
+            {% if next_deadlines %}{% set d = next_deadlines[0] %}
+            <li class="due">{{ ui.icon("bell") }}<span class="k">Next deadline</span><span class="v">{{ d.rule }}: {{ d.days }} {{ "day" if d.days == 1 else "days" }} left</span></li>
+            {% endif %}
+          </ul>
+          <p class="sample-dev"><span class="sr-only">For developers: </span>TLS 1.3 · X25519MLKEM768 (ML-KEM-768 hybrid) · HTTP/3 too</p>
         </div>
       </figure>
     </div>
@@ -134,13 +124,13 @@
         <span class="section-label"><b>01</b> — What you get</span>
         <h2 id="get-title">A grade, the fix, and the dates that apply.</h2>
       </div>
-      <p class="lede">Every result has the same three parts. Here is what each one looks like.</p>
+      <p class="lede">Every result has the same three parts. Managers get a clear answer. Developers get the exact steps.</p>
     </div>
     <div class="get-grid">
       <div class="get-col">
         <span class="label">Part 1 · Grade</span>
         <h3>One grade from A to F</h3>
-        <p>For key exchange, TLS versions, your certificate and, if you ask, SSH. Share it with one link.</p>
+        <p>How ready your website is, in one letter. Share it with one link.</p>
         <ul class="mini-scale">
           {% for g, meaning in grade_scale %}
           <li><span class="chip-grade is-{{ g|lower }}">{{ g }}</span><span>{{ meaning }}</span></li>
@@ -149,32 +139,41 @@
       </div>
       <div class="get-col">
         <span class="label">Part 2 · Fix</span>
-        <h3>The exact change</h3>
-        <p>Steps for the server, CDN or load balancer we detect, and a command to check it worked.</p>
+        <h3>The exact change, for your setup</h3>
+        <p>We detect your server, CDN or cloud and give steps for it, plus a one-line test to confirm the fix worked. Hand them to your developer or hosting provider.</p>
+        {% set names, more = platforms %}
+        <ul class="chip-list" aria-label="Platforms with their own fix">
+          {% for name in names %}<li>{{ name }}</li>{% endfor %}
+          {% if more > 0 %}<li class="more">+{{ more }} more</li>{% endif %}
+        </ul>
         {% if sample_fix %}
-        <div class="diff" role="group" aria-label="Sample fix for nginx">
-          <div class="diff-head"><b>{{ sample_fix.file }}</b><span class="ok">{{ ui.icon("check") }} Verified</span></div>
-          <div class="diff-lines">
-            {% if sample_fix.removed %}
-            <code class="ln del" data-sign="−"><span class="sr-only">Remove: </span>{{ sample_fix.removed }}</code>
-            {% endif %}
-            <code class="ln add" data-sign="+"><span class="sr-only">Add: </span><span>{% for tok in sample_fix.added.split(" ") %}<span class="tok">{{ tok }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span></code>
-            <code class="ln cmt" data-sign=" "># then check it worked</code>
-            <code class="ln cmd"><span class="sr-only">Command: </span><span>{% for tok in sample_fix.verify.split(" ") %}<span class="tok">{{ tok }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span></code>
+        <details class="dev-peek">
+          <summary>For developers: see a sample fix</summary>
+          <div class="diff" role="group" aria-label="Sample fix for nginx">
+            <div class="diff-head"><b>{{ sample_fix.file }}</b><span class="ok">{{ ui.icon("check") }} Verified</span></div>
+            <div class="diff-lines">
+              {% if sample_fix.removed %}
+              <code class="ln del" data-sign="−"><span class="sr-only">Remove: </span>{{ sample_fix.removed }}</code>
+              {% endif %}
+              <code class="ln add" data-sign="+"><span class="sr-only">Add: </span><span>{% for tok in sample_fix.added.split(" ") %}<span class="tok">{{ tok }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span></code>
+              <code class="ln cmt" data-sign=" "># then check it worked</code>
+              <code class="ln cmd"><span class="sr-only">Command: </span><span>{% for tok in sample_fix.verify.split(" ") %}<span class="tok">{{ tok }}</span>{% if not loop.last %} {% endif %}{% endfor %}</span></code>
+            </div>
           </div>
-        </div>
-        <p class="fix-note">{% if sample_fix.requires %}Needs {{ sample_fix.requires }}: check with <code>nginx -V</code> first. {% endif %}{{ sample_fix.label }}.</p>
+          <p class="fix-note">{% if sample_fix.requires %}Needs {{ sample_fix.requires }}: check with <code>nginx -V</code> first. {% endif %}{{ sample_fix.label }}.</p>
+        </details>
         {% endif %}
       </div>
       <div class="get-col">
         <span class="label">Part 3 · Deadlines</span>
         <h3>Your deadlines, with days left</h3>
-        <p>SAMA, PCI DSS, EU, US and UK dates. Pick the rules that apply to you.</p>
+        <p>Dates set by regulators in the EU, US, UK, Saudi Arabia and more, and by PCI DSS for card payments. Pick the ones that apply to you.</p>
         <ul class="mini-deadlines">
           {% for d in next_deadlines %}
           <li><span class="d"><time datetime="{{ d.iso }}">{{ d.date }}</time></span><span class="t"><b>{{ d.rule }}</b> · {{ d.what }}</span><span class="n">{{ d.days }} <span>{{ "day" if d.days == 1 else "days" }}</span></span></li>
           {% endfor %}
         </ul>
+        <a class="link-arrow" href="/deadlines">See all {{ ledger|length }} deadlines {{ ui.icon("arrow") }}</a>
       </div>
     </div>
   </div>
@@ -189,7 +188,7 @@
         <h2 id="why-title">Harvest now, <em>decrypt later.</em></h2>
       </div>
       <div class="prose">
-        <p>Traffic recorded today could be decrypted once a large quantum computer exists. <mark>Hybrid post-quantum key exchange protects it</mark> for modern browsers, and on many servers it is a configuration change.</p>
+        <p>Someone can copy your encrypted traffic today and keep it until a quantum computer can decrypt it. <mark>Post-quantum encryption stops this</mark> for modern browsers. On many servers, turning it on is a settings change.</p>
       </div>
     </div>
     <ol class="hndl" aria-label="Harvest now, decrypt later, step by step">
@@ -209,7 +208,7 @@
         <div class="node" aria-hidden="true">
           <svg viewBox="0 0 40 40" width="40" height="40" focusable="false"><circle cx="20" cy="20" r="15" fill="#fbe4e1" stroke="#b42318" stroke-width="1.5"/><g fill="none" stroke="#b42318" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M14 11h8.5l3.5 3.5V29H14z"/><path d="M22.5 11v3.5H26M17 19h6M17 22.5h6M17 26h4"/></g></svg>
         </div>
-        <div><span class="when">Later</span><p>Once a large quantum computer exists, recorded classical key exchange can be broken.</p></div>
+        <div><span class="when">Later</span><p>Once a large quantum computer exists, traffic without post-quantum encryption can be read.</p></div>
       </li>
     </ol>
   </div>
@@ -221,96 +220,31 @@
     <div class="section-head">
       <div>
         <span class="section-label"><b>03</b> — How it works</span>
-        <h2 id="how-title">We test the hop your visitors use.</h2>
+        <h2 id="how-title">Three steps, about 30 seconds.</h2>
       </div>
-      <p class="lede">We send standard TLS and QUIC handshakes, most of them stopped at the server’s first reply. Nothing is changed on your server.</p>
+      <p class="lede">The check is safe to run on a live website. Nothing on your server changes.</p>
     </div>
-    <figure class="path" aria-labelledby="path-caption">
-      <div class="path-node">
-        <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 8.2h19M5.2 6.1h.01M7.4 6.1h.01M9.6 6.1h.01"/></svg></span>
-        <b>Browser</b><span>Our check acts like one</span>
-      </div>
-      <div class="hop">
-        <span class="pill">TLS 1.3 handshake</span>
-        <ul class="outcomes">
-          <li class="yes">{{ ui.icon("check") }} X25519MLKEM768: post-quantum</li>
-          <li class="no">{{ ui.icon("cross") }} X25519 only: classical</li>
-        </ul>
-      </div>
-      <div class="path-node">
-        <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="5.5" r="2.3"/><circle cx="5.5" cy="17.5" r="2.3"/><circle cx="18.5" cy="17.5" r="2.3"/><path d="M10.9 7.5l-4.3 7.9M13.1 7.5l4.3 7.9M7.8 17.5h8.4"/></svg></span>
-        <b>CDN or edge</b><span>The first server to answer</span>
-      </div>
-      <div class="hop hop-2">
-        <span class="pill">Separate link</span>
-        <p class="hop-note">We cannot see this hop from outside. We name the setting to check.</p>
-      </div>
-      <div class="path-node">
-        <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#14161a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3.5" y="3.5" width="17" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg></span>
-        <b>Origin</b><span>Your own server</span>
-      </div>
-      <figcaption id="path-caption" class="sr-only">Our check connects to the first server that answers, as a browser would, often a CDN. We record whether it agrees to post-quantum key exchange (X25519MLKEM768) or only classical (X25519). The link from a CDN to your own server is separate; we cannot see it, so we name the setting to check.</figcaption>
-    </figure>
-    <ul class="facts-row">
-      <li><b>About 20 connections</b>per scan, at most 4 at a time, 50 ms apart.</li>
-      <li><b>Ports 443 and 8443</b>plus 22 for SSH, only when you ask and confirm.</li>
-      <li><b>Never logs in</b>No exploits, no crawling. <a href="/about">Everything we send</a></li>
-    </ul>
-  </div>
-</section>
-
-{# ------------------------------------------------------------------ 04 deadlines (dark ledger) #}
-<section class="band band-dark" aria-labelledby="deadlines-title">
-  <div class="frame">
-    <div class="section-head">
-      <div>
-        <span class="section-label"><b>04</b> — Deadlines</span>
-        <h2 id="deadlines-title">The dates that matter now.</h2>
-      </div>
-      <p class="lede">Rules already in force and the next dates from the {{ ledger|length }} deadlines we track. Days are counted from today, {{ today }} (UTC). Your result shows only the rules you pick.</p>
-    </div>
-    <div class="ledger-headrow" aria-hidden="true"><span>Date</span><span>Where</span><span>Rule</span><span>Days left</span></div>
-    <ol class="ledger">
-      {% set ns = namespace(today_shown=false) %}
-      {% for r in ledger_main %}
-      {% if r.upcoming and not ns.today_shown %}
-      {% set ns.today_shown = true %}
-      <li class="ledger-today" aria-label="Today, {{ today }}"><b>Today</b> <time datetime="{{ today_iso }}">{{ today }}</time></li>
-      {% endif %}
-      {{ ledger_row(r) }}
-      {% endfor %}
+    <ol class="facts-row how-steps">
+      <li><b>1 · You enter a domain</b>Any public website. No sign-up, no account.</li>
+      <li><b>2 · We connect like a browser</b>About 20 short test connections. We never log in, change anything or read your pages.</li>
+      <li><b>3 · You get a plain report</b>A grade, the fix for your setup and your deadlines, plus a full technical report for your team.</li>
     </ol>
-    {% if ledger_more %}
-    <details class="ledger-more">
-      <summary>Show all {{ ledger|length }} deadlines <span>({{ ledger_more|length }} more, to {{ ledger_more[-1].date[-4:] }})</span></summary>
-      <ol class="ledger ledger-cont">
-        {% for r in ledger_more %}{{ ledger_row(r) }}{% endfor %}
-      </ol>
-    </details>
-    {% endif %}
-    <div class="ledger-foot">
-      <p><span class="tag">Reported</span> means the date comes from a secondary source. Check the official text before relying on it. Every report lists the sources for its dates.</p>
-      <p>Knowledge base reviewed {{ ledger_reviewed }}.</p>
-    </div>
+    <p class="dev-note">{{ ui.icon("code") }}<span><b>For developers:</b> every handshake we send, the grading rubric and our limits are on <a href="/about">How it works</a> and in the <a href="{{ site.repo_url }}/blob/main/docs/technical-overview.md" rel="noopener noreferrer">technical overview</a>. Also available as a <a href="{{ site.repo_url }}/blob/main/docs/cli.md" rel="noopener noreferrer">command-line tool</a>, a <a href="{{ site.repo_url }}/blob/main/docs/github-action.md" rel="noopener noreferrer">GitHub Action</a> and an <a href="{{ site.repo_url }}/blob/main/docs/mcp.md" rel="noopener noreferrer">MCP server</a> for AI assistants.</span></p>
   </div>
 </section>
 
-{# ------------------------------------------------------------------ 05 code #}
-<section class="band" aria-labelledby="code-title">
+{# ------------------------------------------------------------------ 04 code #}
+<section class="band band-2" aria-labelledby="code-title">
   <div class="frame">
-    <span class="section-label"><b>05</b> — Code</span>
+    <span class="section-label"><b>04</b> — Code</span>
     <div class="code-grid">
       <div>
         <h2 id="code-title">Have source code too?</h2>
-        <p class="lede">Check the cryptography in your code, configs and dependencies. The result is private to your link.</p>
+        <p class="lede">We find the encryption in your code that a quantum computer could break, and say what to change. Results are private to your link.</p>
         <ul class="ruled">
-          <li>{{ ui.icon("check") }}<span>We read the zip where it is. We never unpack it to disk or run it.</span></li>
-          <li>{{ ui.icon("check") }}<span>The upload is deleted as soon as the check ends.</span></li>
-          <li>{{ ui.icon("check") }}<span>Results show file names, line numbers and the rule that matched, never your code, and are deleted after {{ site.code_retention_hours }} hours.</span></li>
-        </ul>
-        <span class="label">Languages the code check reads</span>
-        <ul class="lang-list">
-          {% for lang in site.code_languages %}<li>{{ lang }}</li>{% endfor %}
+          <li>{{ ui.icon("check") }}<span>Your upload is never run, and it is deleted as soon as the check ends.</span></li>
+          <li>{{ ui.icon("check") }}<span>Results show file names and line numbers, never your code.</span></li>
+          <li>{{ ui.icon("check") }}<span>{{ site.code_languages|length }} languages, plus config files and dependencies.</span></li>
         </ul>
       </div>
       <div class="panel">
@@ -321,7 +255,7 @@
         </div>
         <div class="way">
           <div class="way-head"><span class="n">B</span><h3>Run it on your machine</h3></div>
-          <p>Sensitive code? Use the open-source command-line tool. Your code never leaves your machine.</p>
+          <p>Sensitive code? Our free, open-source tool runs on your computer. Your code never leaves it.</p>
           <div class="term">
             <div class="term-line"><code id="cli-install">pipx install pqcheckup</code><button type="button" class="btn" data-copy-target="cli-install" hidden>Copy</button></div>
             <div class="term-line"><code id="cli-run">pqcheckup code .</code><button type="button" class="btn" data-copy-target="cli-run" hidden>Copy</button></div>
@@ -333,45 +267,45 @@
 </section>
 
 {# ------------------------------------------------------------------ FAQ #}
-<section class="band band-2" aria-labelledby="faq-title">
+<section class="band" aria-labelledby="faq-title">
   <div class="frame">
     <div class="section-head">
       <div>
-        <span class="section-label"><b>06</b> — Questions</span>
+        <span class="section-label"><b>05</b> — Questions</span>
         <h2 id="faq-title">Before you check.</h2>
       </div>
       <p class="lede">Short answers. The details are on <a href="/about">How it works</a> and in the <a href="/privacy">privacy notice</a>.</p>
     </div>
     <div class="faq">
       <details>
-        <summary>Is it safe to check a website?</summary>
+        <summary>What is post-quantum encryption?</summary>
         <div class="answer">
-          <p>Yes. We send standard TLS handshakes (and QUIC for HTTP/3), most of them stopped at the server’s first reply, plus one <code>HEAD /</code> request. That is about 20 connections, at most 4 at a time.</p>
-          <p>We never log in, exploit anything or crawl pages. Only check websites you own, run, or have a legitimate reason to check. Domain owners can <a href="/opt-out">opt out</a>.</p>
+          <p>It is a new kind of encryption, designed to resist attacks by future quantum computers. Chrome, Edge and Firefox already use it when a website supports it. Your website has to switch it on too.</p>
+          <p class="muted">For developers: hybrid key exchange in TLS 1.3, usually <code>X25519MLKEM768</code>, which pairs X25519 with ML-KEM-768 (NIST FIPS 203).</p>
         </div>
       </details>
       <details>
-        <summary>What do you store?</summary>
+        <summary>Is it safe to check a website?</summary>
+        <div class="answer">
+          <p>Yes. We connect about 20 times, the way a browser starts a secure connection, and read only the first reply. We never log in, break in or read your pages.</p>
+          <p>Only check websites you own, run, or have a good reason to check. Website owners can <a href="/opt-out">opt out</a>. <a href="/about">Everything we send</a></p>
+        </div>
+      </details>
+      <details>
+        <summary>What do you keep?</summary>
         <div class="answer">
           <ul>
-            <li>Website results: unlisted links, deleted after {{ site.result_retention_days }} days.</li>
-            <li>Code uploads: read in place, never run, deleted when the check ends. Results list file names, line numbers and the rule that matched, never your code, and are deleted after {{ site.code_retention_hours }} hours.</li>
-            <li>IP addresses: only as keyed hashes for rate limiting, deleted after 24 hours.</li>
-            <li>One cookie, which protects our forms. We keep an aggregate count of visits by country; your IP is read in memory, then discarded, never stored.</li>
+            <li>Website results: a private link, deleted after {{ site.result_retention_days }} days.</li>
+            <li>Code uploads: never run, deleted when the check ends. Results are deleted after {{ site.code_retention_hours }} hours.</li>
+            <li>Your IP address: only in scrambled form to stop abuse, deleted after 24 hours.</li>
+            <li>One cookie, which protects our forms. We count visits by country without storing your IP address. No ads or trackers.</li>
           </ul>
         </div>
       </details>
       <details>
         <summary>Is this a certification?</summary>
         <div class="answer">
-          <p>No. It is a readiness check of what we could observe at one time. The grade supports your PCI DSS 12.3.3 or SAMA inventory work.</p>
-        </div>
-      </details>
-      <details>
-        <summary>What does grade A mean?</summary>
-        <div class="answer">
-          <p>A modern browser that offers <code>X25519MLKEM768</code> and <code>x25519</code> gets a standard post-quantum key exchange from your server.</p>
-          <p>Caps can lower a grade, for example when TLS 1.0 or 1.1 is still on, or a certificate is expired, untrusted or weak. Classical RSA or ECDSA certificates do not lower it: no browser-trusted post-quantum certificate exists yet. <a href="/about#grading">How we grade</a></p>
+          <p>No. It is a readiness check of what we could see at one point in time. The report supports your PCI DSS 12.3.3 or SAMA inventory work.</p>
         </div>
       </details>
     </div>
@@ -388,7 +322,7 @@
     <form class="scan-form" method="post" action="/scan" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {{ ui.cmdbar({"port": "443"}, allow_private, sfx="-2") }}
-      <p class="fine-links">Free, no sign-up. <a href="/about">What we check</a> · <a href="/terms">Terms</a></p>
+      <p class="fine-links">Free, no sign-up. <a href="/about">How it works</a> · <a href="/terms">Terms</a></p>
     </form>
   </div>
 </section>

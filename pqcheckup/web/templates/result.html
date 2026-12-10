@@ -12,9 +12,9 @@
 {% set prefix = (row.target ~ ": ")|lower %}
 {% set msg = (row.progress or "")|lower %}
 {% if msg.startswith(prefix) %}{% set msg = msg[prefix|length:] %}{% endif %}
-{% set stages = [("resolving", "Resolve the name"), ("tls", "TLS handshakes"), ("certificate", "Certificate and headers"), ("http/3", "HTTP/3, if offered")] %}
-{% if row.ssh %}{% set stages = stages + [("ssh", "SSH key exchange")] %}{% endif %}
-{% set stages = stages + [("done", "Grade and report")] %}
+{% set stages = [("resolving", "Find the server"), ("tls", "Test its encryption (TLS)"), ("certificate", "Read the certificate"), ("http/3", "Test HTTP/3, if offered")] %}
+{% if row.ssh %}{% set stages = stages + [("ssh", "Test the SSH server")] %}{% endif %}
+{% set stages = stages + [("done", "Write your grade and report")] %}
 {% set ns = namespace(current=-1) %}
 {% for key, _ in stages %}{% if msg.startswith(key) %}{% set ns.current = loop.index0 %}{% endif %}{% endfor %}
 <section class="band pending">
@@ -59,18 +59,20 @@
     </div>
     <div class="result-grade">
       <div class="seal">
-        <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="PQ Readiness Grade {{ view.grade }}">{{ view.grade }}</div>
-        <span class="label">PQ Readiness Grade</span>
+        <div class="grade-badge {{ view.grade|grade_class }}" role="img" aria-label="Post-quantum readiness grade {{ view.grade }}">{{ view.grade }}</div>
+        <span class="label">Readiness grade</span>
       </div>
       <div>
         <p class="host"><span class="label">Host</span><span>{{ spec.host }}{% if spec.port != 443 %}:{{ spec.port }}{% endif %}</span>{% if row.ssh %}<span class="tag tag-soft">SSH included</span>{% endif %}</p>
-        <h1 class="verdict" id="verdict">{{ view.headline }}</h1>
-        <div class="scale-wrap">{{ ui.scale(view.grade) }}{% if view.meaning %}<span class="small ink-2">{{ view.meaning }}</span>{% endif %}</div>
+        <h1 class="verdict" id="verdict">{{ view.plain.title }}</h1>
+        <p class="verdict-means">{{ view.plain.means }}</p>
+        <div class="scale-wrap">{{ ui.scale(view.grade) }}{% if view.plain.meaning %}<span class="small ink-2">{{ view.plain.meaning }}</span>{% endif %}</div>
         {% if view.checks %}
         <ul class="checks" aria-label="Why this grade">
           {% for c in view.checks %}{{ ui.check_row(c) }}{% endfor %}
         </ul>
         {% endif %}
+        <p class="tech-line"><span class="label">Technical summary</span> {{ view.headline }}</p>
         <p class="meta-line"><span>Checked {{ view.scanned_at }}</span><span>A readiness check, not a certification</span></p>
       </div>
     </div>
@@ -139,7 +141,7 @@
         <div class="rail-card rail-cta">
           <span class="label">Full audit</span>
           <h2>Want a second pair of eyes?</h2>
-          <p>We check up to 10 of your hosts and your code, then walk your team through the fixes.</p>
+          <p>We check up to 10 of your websites and servers, and your code, then walk your team through the fixes.</p>
           <a class="btn btn-primary" href="/audit?scan={{ row.id }}">Get a full audit {{ ui.icon("arrow") }}</a>
         </div>
 
@@ -191,13 +193,13 @@
       <section class="report-sheet" aria-labelledby="downloads-title">
         <div class="report-sheet-head">
           <div class="sheet-title">
-            <h2 class="label" id="downloads-title">Full report and downloads</h2>
-            <p>Read it below, or download it. Need this inventory as evidence for PCI DSS 12.3.3 or SAMA? <a href="/audit?scan={{ row.id }}">Get a full audit</a>.</p>
+            <h2 class="label" id="downloads-title">Technical report for your team</h2>
+            <p>Everything we tested, with the exact steps. Read it below, download it, or send this page to your developer. Need it as evidence for PCI DSS 12.3.3 or SAMA? <a href="/audit?scan={{ row.id }}">Get a full audit</a>.</p>
           </div>
           <ul class="files files-row">
             <li><a href="/r/{{ row.id }}/report.html">{{ ui.icon("file") }}<span class="name">Full report<small>Prints to PDF</small></span><span class="fmt">HTML</span></a></li>
-            <li><a href="/r/{{ row.id }}/report.json">{{ ui.icon("file") }}<span class="name">Raw data<small>Every probe and finding</small></span><span class="fmt">JSON</span></a></li>
-            <li><a href="/r/{{ row.id }}/cbom.json">{{ ui.icon("file") }}<span class="name">Cryptographic inventory<small>CycloneDX 1.6 CBOM</small></span><span class="fmt">CBOM</span></a></li>
+            <li><a href="/r/{{ row.id }}/report.json">{{ ui.icon("file") }}<span class="name">Raw data<small>Every test and finding</small></span><span class="fmt">JSON</span></a></li>
+            <li><a href="/r/{{ row.id }}/cbom.json">{{ ui.icon("file") }}<span class="name">Encryption inventory<small>CycloneDX 1.6 CBOM, for auditors and tools</small></span><span class="fmt">CBOM</span></a></li>
           </ul>
         </div>
         {% if fragment %}

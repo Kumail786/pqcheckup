@@ -129,7 +129,7 @@ def audit_form(request: Request, scan: str = "") -> HTMLResponse:
             if row.kind == "endpoint":
                 host = row.target.rpartition(":")[0]
                 form.domains = host
-                form.message = f"Our PQ Readiness Grade for {host} is {row.grade}."
+                form.message = f"Our post-quantum readiness grade for {host} is {row.grade}."
             else:
                 form.message = f"Our code scan grade is {row.grade}."
     return _audit_page(ctx, request, form)

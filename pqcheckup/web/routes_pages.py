@@ -1,4 +1,4 @@
-"""Static-ish pages: landing, about, research, guides, terms, privacy, health, robots,
+"""Static-ish pages: landing, deadlines, about, research, guides, terms, privacy, health, robots,
 sitemap, security.txt, CSS."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pqcheckup.web.content import (
 )
 from pqcheckup.web.context import AppContext, get_ctx
 from pqcheckup.web.guides import GUIDES, GUIDES_BY_SLUG
-from pqcheckup.web.home import home_context
+from pqcheckup.web.home import grade_scale, home_context
 from pqcheckup.web.security import WebError
 
 __all__ = ["landing_context", "router"]
@@ -66,6 +66,17 @@ def _rubric() -> dict[str, tuple[list[str], list[list[str]]]]:
     return tables
 
 
+@router.get("/deadlines", response_class=HTMLResponse)
+def deadlines(request: Request) -> HTMLResponse:
+    ctx = get_ctx(request)
+    today = datetime.fromtimestamp(ctx.now(), UTC).date()
+    return ctx.page(
+        request,
+        "deadlines.html",
+        {**home_context(today), "allow_private": ctx.settings.allow_private_targets},
+    )
+
+
 @router.get("/about", response_class=HTMLResponse)
 def about(request: Request) -> HTMLResponse:
     ctx = get_ctx(request)
@@ -80,6 +91,7 @@ def about(request: Request) -> HTMLResponse:
             "user_agent": ctx.settings.user_agent,
             "ssh_ident": f"SSH-2.0-pqcheckup_{VERSION}",
             "scanner_ips": ctx.settings.scanner_ips,
+            "grade_scale": grade_scale(),
         },
     )
 
@@ -170,6 +182,7 @@ SITEMAP_PATHS = (
     "/",
     "/graph",
     "/code",
+    "/deadlines",
     "/about",
     "/audit",
     "/research/post-quantum-top-1000",
